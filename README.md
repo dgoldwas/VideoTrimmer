@@ -188,17 +188,21 @@ Exact exports exclude attached cover pictures from the video encoder. Same-conta
 
 Run the real export checks with `dotnet run --project tests/ExportVerification.csproj`, with the packaged FFmpeg tools on `PATH`. This generates a small-resolution one-hour PQ/5.1 source under `artifacts/hdr-export-check`, exports late cuts through CPU and available libplacebo paths, and checks SDR tags, removal of HDR metadata, duration, separate/stitched cuts, HLG without audio, and center-channel audio reaching both stereo channels. It does not replace visual acceptance on real Dolby Vision footage.
 
-The audio waveform under the filmstrip is turned off for now (`WaveformEnabled` in `MainForm.cs`), because reading it demuxes the whole file. When on, it is read once per video from the first audio track, decoded to 8 kHz mono. Playing the edit decodes each kept segment with FFmpeg at preview size (up to 960 pixels wide) and its audio as 48 kHz PCM, played through [NAudio](https://github.com/naudio/NAudio) (MIT). The next segment is decoded ahead so joins play without a gap. Preview playback is for checking cuts; the export is what to judge picture quality by.
+The audio waveform under the filmstrip is turned off for now (`WaveformEnabled` in `src/MainForm.cs`), because reading it demuxes the whole file. When on, it is read once per video from the first audio track, decoded to 8 kHz mono. Playing the edit decodes each kept segment with FFmpeg at preview size (up to 960 pixels wide) and its audio as 48 kHz PCM, played through [NAudio](https://github.com/naudio/NAudio) (MIT). The next segment is decoded ahead so joins play without a gap. Preview playback is for checking cuts; the export is what to judge picture quality by.
 
 ## Repository contents
 
-- `MainForm.cs`, `Program.cs`, and `VideoTrimmer.csproj`: application entry, main window, and project definition.
-- `Theme.cs`, `Glass.cs`, `UiControls.cs`, `TimelineControl.cs`: colors and fonts, the frame-tinted backdrop and glass painting, custom controls, and the filmstrip timeline.
-- `ExportModeCopy.cs`, `ExactExportOptions.cs`, `OutputFormat.cs`: export-mode copy, presets, and output containers.
-- `TimeMath.cs`, `FfmpegRunner.cs`, `MediaProbe.cs`, `StillCapture.cs`, `FilmstripService.cs`, `ExportService.cs`: frame math, FFmpeg helpers, probe, stills, filmstrip, and export plans.
-- `CutList.cs`, `AudioWaveform.cs`, `EditPlayer.cs`: multi-cut segments, the waveform, and playback of the edit.
-- `UpdateService.cs`, `MainForm.Updates.cs`: GitHub release checks and the self-update flow.
+- `VideoTrimmer.csproj`: the project definition, kept at the root so the build commands above work from here.
+- `src\`: all application source.
+  - `Program.cs`, `MainForm.cs`: application entry and main window.
+  - `Theme.cs`, `Glass.cs`, `UiControls.cs`, `TimelineControl.cs`: colors and fonts, the frame-tinted backdrop and glass painting, custom controls, and the filmstrip timeline.
+  - `ExportModeCopy.cs`, `ExactExportOptions.cs`, `OutputFormat.cs`: export-mode copy, presets, and output containers.
+  - `TimeMath.cs`, `FfmpegRunner.cs`, `MediaProbe.cs`, `StillCapture.cs`, `FilmstripService.cs`, `ExportService.cs`: frame math, FFmpeg helpers, probe, stills, filmstrip, and export plans.
+  - `CutList.cs`, `AudioWaveform.cs`, `EditPlayer.cs`: multi-cut segments, the waveform, and playback of the edit.
+  - `UpdateService.cs`, `MainForm.Updates.cs`: GitHub release checks and the self-update flow.
+- `tests\`: the export verification harness.
 - `build.ps1`, `build-installer.ps1`, `installer\VideoTrimmer.iss`, `assets\`: release build, installer, and icon.
+- `docs\`: screenshots, export performance notes, and the sales sheet.
 - `tools/README.md`: notes about optional local FFmpeg executables.
 - `UPDATE.md`: changelog and packaging notes.
 

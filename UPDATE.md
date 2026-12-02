@@ -1,5 +1,15 @@
 # Updates
 
+## 2026-12-02 (2026.12.02.02)
+
+- **Smaller installer, shared with the other Warm Butter apps.** Setup is about 67 MB instead of 114 MB. Installed copies now share two things with the other installed Warm Butter apps instead of carrying their own:
+  - **FFmpeg** (the same pinned 9.0.2 GPL build) is installed into `C:\Program Files\WarmButter\_Common\FFmpeg\9.0.2-btbn-2026-10-27`. Windows counts the apps using it, so reinstalling or updating doesn't count VideoTrimmer twice, and uninstalling the last app that uses it removes it.
+  - **The Microsoft .NET 8 Desktop Runtime.** VideoTrimmer is installed framework-dependent. Setup downloads the runtime from Microsoft and installs it first when it is missing (also during a silent self-update), and stops with a download link if that fails.
+- Updating from an earlier release removes the old bundled .NET runtime files and the `tools` FFmpeg folder from `C:\Program Files\WarmButter\VideoTrimmer`. Settings in `%LOCALAPPDATA%\VideoTrimmer` are untouched.
+- VideoTrimmer looks for FFmpeg in the shared folder first, then beside itself, in its `tools` folder, and on `PATH`.
+- The portable zip is unchanged in what it needs: it stays self-contained, with FFmpeg in `tools\`. Its `FFmpeg-BUILD.txt` now matches the shared folder's.
+- `build.ps1` builds the portable copy and the installer payload separately, checks both with `--check`, and uses the new `--find-ffmpeg` to confirm which FFmpeg each one finds. `--check` also covers the FFmpeg lookup order.
+
 ## 2026-12-02 (2026.12.02.01)
 
 - The title bar shows the real app icon instead of the scissors glyph.
@@ -145,7 +155,7 @@
 
 ## Packaging notes
 
-The current source targets Windows and .NET 8 WinForms. Releases are built with `build-installer.ps1` (see the README's Releases section) into `artifacts\` (gitignored). The older portable single-file build still works and is staged under `publish\win-x64\` with `ffmpeg.exe` and `ffprobe.exe` beside `VideoTrimmer.exe` (that folder is gitignored).
+The current source targets Windows and .NET 8 WinForms. Releases are built with `build-installer.ps1` (see the README's Releases section) into `artifacts\` (gitignored): a framework-dependent Setup.exe that installs the shared FFmpeg and checks for the .NET 8 Desktop Runtime, and (with `-Zip`) a self-contained portable zip with FFmpeg in `tools\`. The older portable single-file build still works and is staged under `publish\win-x64\` with `ffmpeg.exe` and `ffprobe.exe` beside `VideoTrimmer.exe` (that folder is gitignored).
 
 ```powershell
 dotnet publish .\VideoTrimmer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\publish\win-x64

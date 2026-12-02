@@ -168,19 +168,48 @@ sealed class FfmpegRunner
         }
     }
 
+    /// <summary>The FFmpeg build that installed Warm Butter apps share. Keep in step with FfmpegBuild in installer\VideoTrimmer.iss.</summary>
+    public const string SharedFfmpegBuild = "9.0.2-btbn-2026-10-27";
+
     static string? Find(string name)
     {
-        var candidates = new[]
-        {
-            Path.Combine(AppContext.BaseDirectory, name),
-            Path.Combine(AppContext.BaseDirectory, "tools", name),
-        };
-        var beside = candidates.FirstOrDefault(File.Exists);
-        if (beside is not null) return beside;
+        var programFiles = Environment.GetEnvironmentVariable("ProgramW6432");
+        if (string.IsNullOrEmpty(programFiles)) programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var found = Candidates(name, AppContext.BaseDirectory, programFiles).FirstOrDefault(File.Exists);
+        if (found is not null) return found;
         return Environment.GetEnvironmentVariable("PATH")?
-            .Split(Path.PathSeparator)
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(path => Path.Combine(path, name))
             .FirstOrDefault(File.Exists);
+    }
+
+    /// <summary>
+    /// Where to look for an FFmpeg tool, before PATH: the shared copy the installer puts in
+    /// Program Files\WarmButter\_Common, then one beside the app, then the portable download's tools folder.
+    /// </summary>
+    internal static IEnumerable<string> Candidates(string name, string appDirectory, string? programFiles)
+    {
+        if (!string.IsNullOrEmpty(programFiles))
+            yield return Path.Combine(programFiles, "WarmButter", "_Common", "FFmpeg", SharedFfmpegBuild, name);
+        yield return Path.Combine(appDirectory, name);
+        yield return Path.Combine(appDirectory, "tools", name);
+    }
+
+    public static IReadOnlyList<string> SelfCheck()
+    {
+        var errors = new List<string>();
+        var order = Candidates("ffmpeg.exe", @"D:\Apps\VideoTrimmer", @"C:\Program Files").ToList();
+        string[] expected =
+        [
+            @"C:\Program Files\WarmButter\_Common\FFmpeg\9.0.2-btbn-2026-10-27\ffmpeg.exe",
+            @"D:\Apps\VideoTrimmer\ffmpeg.exe",
+            @"D:\Apps\VideoTrimmer\tools\ffmpeg.exe",
+        ];
+        if (!order.SequenceEqual(expected, StringComparer.OrdinalIgnoreCase))
+            errors.Add("FFmpeg lookup order: " + string.Join(" | ", order));
+        if (Candidates("ffprobe.exe", @"D:\App", null).Count() != 2)
+            errors.Add("FFmpeg lookup without Program Files should skip the shared folder.");
+        return errors;
     }
 
     // ffmpeg writes out_time as HH:MM:SS.microseconds on the progress pipe.

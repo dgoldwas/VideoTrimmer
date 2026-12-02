@@ -9,7 +9,7 @@
     <AssemblyName>VideoTrimmer</AssemblyName>
     <RootNamespace>VideoTrimmer</RootNamespace>
     <!-- The only place the version is set: YYYY.MM.DD.## (release date, then the build number for that day). -->
-    <Version>2026.12.02.01</Version>
+    <Version>2026.12.02.02</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>VideoTrimmer</Product>
     <ApplicationIcon>assets\VideoTrimmer.ico</ApplicationIcon>
@@ -18,8 +18,9 @@
   <ItemGroup>
     <EmbeddedResource Include="assets\VideoTrimmer.ico" LogicalName="VideoTrimmer.ico" />
     <Compile Remove="tests\**\*.cs" />
-    <None Update="tools\ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
-    <None Update="tools\ffprobe.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <!-- A local FFmpeg for running from bin. build.ps1 gives the portable copy the pinned build; installed copies use the shared one. -->
+    <None Update="tools\ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <None Update="tools\ffprobe.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />

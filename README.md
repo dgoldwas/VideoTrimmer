@@ -93,7 +93,7 @@ Save your segment list as a **project** (`Ctrl+S`) and reopen it later to carry 
 ## Get it
 
 1. Download **`VideoTrimmer-<version>-Setup.exe`** from the [latest release](https://github.com/dgoldwas/VideoTrimmer/releases/latest).
-2. Run it. FFmpeg is bundled; there's nothing else to install.
+2. Run it. FFmpeg comes with it, and Setup installs the Microsoft .NET 8 Desktop Runtime if your PC doesn't have it yet.
 3. Right-click any video in Explorer and choose **Open with → VideoTrimmer**, or drop a file on the window.
 
 Works with MKV, MP4, MOV, AVI, WebM, TS, M2TS, WMV and more. Requires 64-bit Windows 10 or 11.
@@ -138,7 +138,14 @@ To remove an ad break, for example: put the playhead where it starts and press `
 
 ## Install
 
-Run `VideoTrimmer-<version>-Setup.exe` from the [latest release](https://github.com/dgoldwas/VideoTrimmer/releases). It installs to `C:\Program Files\WarmButter\VideoTrimmer` with a bundled FFmpeg, adds a Start menu entry, and offers VideoTrimmer in Explorer's **Open with** menu for common video types.
+Run `VideoTrimmer-<version>-Setup.exe` from the [latest release](https://github.com/dgoldwas/VideoTrimmer/releases). It installs to `C:\Program Files\WarmButter\VideoTrimmer`, adds a Start menu entry, and offers VideoTrimmer in Explorer's **Open with** menu for common video types.
+
+Installed Warm Butter apps share two things instead of each carrying a copy:
+
+- **FFmpeg** goes into `C:\Program Files\WarmButter\_Common\FFmpeg\9.0.2-btbn-2026-10-27`. Windows counts the apps using it, and uninstalling the last of them removes it. VideoTrimmer looks there first, then beside itself, in a `tools` folder beside itself, and on `PATH`.
+- **The Microsoft .NET 8 Desktop Runtime** (in `C:\Program Files\dotnet`). When it is missing, Setup downloads it from Microsoft and installs it before VideoTrimmer; if that fails, Setup stops and says where to get it.
+
+The portable zip (`VideoTrimmer-<version>-win-x64.zip`) needs neither: it carries its own .NET runtime and FFmpeg in `tools\`.
 
 Choose **Help → Check for updates** to check GitHub for a newer release. VideoTrimmer also checks shortly after it starts and every six hours. When an update exists, **Help** gets a dot and the menu item changes to **Update to …**. Choose whether to download the installer, check it against GitHub's SHA-256, close VideoTrimmer, install through a Windows permission prompt, and reopen with the same video. **About VideoTrimmer** in the same menu shows the running version.
 
@@ -167,16 +174,19 @@ The project targets `net8.0-windows` and requires Windows Forms. The portable fo
 The project's `<Version>` (YYYY.MM.DD.##) is the only place the version is set. Bump it, then:
 
 ```powershell
-.\build-installer.ps1            # publish, bundle FFmpeg, build artifacts\VideoTrimmer-<version>-Setup.exe
+.\build-installer.ps1            # publish, stage FFmpeg, build artifacts\VideoTrimmer-<version>-Setup.exe
+.\build-installer.ps1 -Zip       # ...and zip the portable copy, artifacts\VideoTrimmer-<version>-win-x64.zip
 .\build-installer.ps1 -Install   # ...and install it into Program Files
 .\build-installer.ps1 -Release   # ...and publish it as GitHub release v<version>, which installed copies pick up
 ```
+
+`build.ps1` (which `build-installer.ps1` runs) makes two builds. The portable copy, `artifacts\VideoTrimmer-<version>-win-x64`, is self-contained with FFmpeg in `tools\`. The installer payload, `obj\installer-payload`, is framework-dependent and has no FFmpeg; Setup installs the shared FFmpeg staged in `obj\shared-ffmpeg` and checks for the .NET 8 Desktop Runtime. The FFmpeg build id is set in `SharedFfmpegBuild` (`src\FfmpegRunner.cs`) and `FfmpegBuild` (`installer\VideoTrimmer.iss`), and the build stops if they differ.
 
 `VideoTrimmer.exe --render <folder>` makes a short test clip and saves pictures of the window in its main states (empty, loaded, trimmed, Exact mode, zoomed, exporting), the title bar, the File and Edit menus, the shortcuts sheet and Settings, then the light theme, for checking the UI without clicking through it.
 
 `VideoTrimmer.exe --render-project <project.json> <folder>` checks reopening a supplied project without changing it, saves processed/unprocessed preview comparisons, and silently exercises the playback decoder. `dotnet run --project tests/ExportVerification.csproj -- --project <project.json> <folder>` verifies full separate and stitched 1080p exports against the saved frame counts, output color tags and stream counts; use the packaged FFmpeg on `PATH`. These diagnostics write only to the requested output folder.
 
-`build.ps1` runs the `--check` self-test on the published exe and bundles a pinned, checksum-verified GPL FFmpeg build from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) into `tools\`. Exact-frame export needs libx264, which LGPL builds leave out. The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php). The icon comes from `assets\make-icon.ps1`.
+`build.ps1` uses a pinned, checksum-verified GPL FFmpeg build from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) and checks it has libx264 and the HDR filters. Exact-frame export needs libx264, which LGPL builds leave out. The shared FFmpeg folder holds exactly the same files, including `FFmpeg-BUILD.txt`, in every Warm Butter app. It runs the `--check` self-test on both builds, and `--find-ffmpeg` to confirm that the portable copy uses its `tools\` folder and the installed layout uses the shared folder. The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php). The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php). The icon comes from `assets\make-icon.ps1`.
 
 ## Trimming behavior
 
@@ -212,6 +222,6 @@ Generated build folders, published binaries, and the local sample video are excl
 
 VideoTrimmer is released under the [MIT License](LICENSE).
 
-The installer and portable build bundle FFmpeg and FFprobe from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). These are GPL builds, licensed separately under their own terms; see [FFmpeg Legal](https://ffmpeg.org/legal.html). VideoTrimmer runs them as separate programs and does not link to them. Playback uses [NAudio](https://github.com/naudio/NAudio) (MIT).
+The installer and portable build include FFmpeg and FFprobe from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). These are GPL builds, licensed separately under their own terms; see [FFmpeg Legal](https://ffmpeg.org/legal.html). VideoTrimmer runs them as separate programs and does not link to them. Playback uses [NAudio](https://github.com/naudio/NAudio) (MIT).
 
 The screenshots show frames from [*Tears of Steel*](https://mango.blender.org/), (CC) Blender Foundation | mango.blender.org, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).

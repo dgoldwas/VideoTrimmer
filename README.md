@@ -36,7 +36,7 @@ Most video editors are built for making something new. VideoTrimmer is built for
 - **🎯 Frame-accurate when it matters.** Switch to *Exact frames* and the cut lands on the exact frame you chose, with High, Balanced or Small quality and an optional 1080p downscale.
 - **✂ Many cuts, one pass.** Keep as many segments as you like. Export them stitched into one file, or as separate numbered clips.
 - **▶ Hear the joins before you commit.** Play the edit with sound, back to back, exactly as the export will join it.
-- **🌈 HDR that looks right.** HDR10, HLG and Dolby Vision footage is tone-mapped to SDR automatically, in the preview and in the export, so it doesn't come out grey and washed out.
+- **🌈 HDR that looks right.** HDR10, HLG and Dolby Vision footage is tone-mapped to SDR automatically, in the preview and in the export, so it doesn't come out gray and washed out.
 - **💬 Subtitles in the picture.** Burn text subtitles (SRT, ASS, WebVTT) or Blu-ray and DVD picture subtitles into an Exact frames export.
 - **📁 Huge files welcome.** FFmpeg does the heavy lifting in the background, so even very large MKVs open quickly and never get loaded into memory.
 - **🔄 Always current.** One installer, FFmpeg included, and VideoTrimmer updates itself from GitHub releases with a checksum check.

@@ -15,6 +15,8 @@
   <a href="#what-you-get">Features</a>
   &nbsp;·&nbsp;
   <a href="#controls">Shortcuts</a>
+  &nbsp;·&nbsp;
+  <a href="docs/sales/VideoTrimmer-Sales-Sheet.pdf">Sales sheet (PDF)</a>
 </p>
 
 <p align="center">
@@ -207,3 +209,5 @@ Generated build folders, published binaries, and the local sample video are excl
 VideoTrimmer is released under the [MIT License](LICENSE).
 
 The installer and portable build bundle FFmpeg and FFprobe from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). These are GPL builds, licensed separately under their own terms; see [FFmpeg Legal](https://ffmpeg.org/legal.html). VideoTrimmer runs them as separate programs and does not link to them. Playback uses [NAudio](https://github.com/naudio/NAudio) (MIT).
+
+The screenshots show frames from [*Tears of Steel*](https://mango.blender.org/), (CC) Blender Foundation | mango.blender.org, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).

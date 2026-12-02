@@ -1,5 +1,11 @@
 # Updates
 
+## 2026-12-02 (2026.12.02.01)
+
+- The title bar shows the real app icon instead of the scissors glyph.
+- New README screenshots, taken from the Blender Foundation's short film *Tears of Steel* (CC BY 3.0) in place of test patterns.
+- Added a six-page sales sheet, `docs/sales/VideoTrimmer-Sales-Sheet.pdf`, rebuilt with `python docs/sales/build_sales_sheet.py`.
+
 ## 2026-11-15 (2026.11.15.09)
 
 - Dark menus use the app's colors for all highlighted and pressed states, with contrast checks.

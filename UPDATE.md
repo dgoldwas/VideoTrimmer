@@ -1,5 +1,9 @@
 # Updates
 
+## Unreleased
+
+- The Start menu shortcut is now in a **WarmButter** folder, alongside the other Warm Butter apps. Updating removes the old top-level shortcut.
+
 ## 2026-12-02 (2026.12.02.02)
 
 - **Smaller installer, shared with the other Warm Butter apps.** Setup is about 67 MB instead of 114 MB. Installed copies now share two things with the other installed Warm Butter apps instead of carrying their own:

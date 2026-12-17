@@ -138,7 +138,7 @@ To remove an ad break, for example: put the playhead where it starts and press `
 
 ## Install
 
-Run `VideoTrimmer-<version>-Setup.exe` from the [latest release](https://github.com/dgoldwas/VideoTrimmer/releases). It installs to `C:\Program Files\WarmButter\VideoTrimmer`, adds a Start menu entry, and offers VideoTrimmer in Explorer's **Open with** menu for common video types.
+Run `VideoTrimmer-<version>-Setup.exe` from the [latest release](https://github.com/dgoldwas/VideoTrimmer/releases). It installs to `C:\Program Files\WarmButter\VideoTrimmer`, adds a Start menu entry in the **WarmButter** folder, and offers VideoTrimmer in Explorer's **Open with** menu for common video types.
 
 Installed Warm Butter apps share two things instead of each carrying a copy:
 

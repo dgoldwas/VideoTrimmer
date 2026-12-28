@@ -59,7 +59,7 @@ public sealed partial class MainForm
         yield return Menus.Item("Select all segments", false, timeline.PickAll, "Ctrl+A", enabled: editing && timeline.AllSegments.Count > 1);
         yield return Menus.Item("Keep the whole video", false, ResetSegments, enabled: editing);
         yield return Menus.Separator();
-        yield return Menus.Item("Settings…", false, ShowSettings, "Ctrl+,");
+        yield return Menus.Item("Preferences…", false, ShowPreferences, "Ctrl+,");
     }
 
     IEnumerable<ToolStripItem> HelpItems()
@@ -180,7 +180,7 @@ public sealed partial class MainForm
         var question = projectPath is null
             ? $"Save the segments of {Path.GetFileName(input)} as a project?"
             : $"Save the changes to {Path.GetFileNameWithoutExtension(projectPath)}?";
-        return MessageBox.Show(this, question, "VideoTrimmer", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question) switch
+        return MessageBox.Show(this, question, "VideoTrimmer", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, "Save", "Don't save") switch
         {
             DialogResult.Yes => SaveProject(saveAs: false),
             DialogResult.No => true,

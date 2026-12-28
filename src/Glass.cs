@@ -4,6 +4,12 @@ using System.Runtime.InteropServices;
 
 namespace VideoTrimmer;
 
+/// <summary>A dialog or toast: a solid card, whose controls paint its color under themselves instead of the backdrop.</summary>
+interface ISurface
+{
+    Color Surface { get; }
+}
+
 /// <summary>
 /// What every control paints first: the dark base, tinted by the current frame. The frame is shrunk to a handful of
 /// pixels and stretched across the window once, into a bitmap at half the window's size; controls then stretch their
@@ -88,6 +94,13 @@ static class Backdrop
     /// <summary>Fills <paramref name="control"/> with its patch of the window's backdrop.</summary>
     public static void Paint(Graphics g, Control control)
     {
+        for (var parent = control; parent is not null; parent = parent.Parent)
+        {
+            if (parent is not ISurface card) continue;
+            g.Clear(card.Surface);
+            return;
+        }
+
         var form = control.FindForm();
         var client = form?.ClientSize ?? Size.Empty;
         if (image is null || form is null || client.Width < 1 || client.Height < 1)
@@ -178,10 +191,57 @@ static class PaintUtil
         g.DrawLine(pen, rect.Left + radius, rect.Top + 1, rect.Right - radius, rect.Top + 1);
     }
 
-    public static void FocusRing(Graphics g, Rectangle bounds, int radius)
+    /// <summary>The focus ring: a line of <paramref name="width"/> pixels just outside <paramref name="bounds"/>.</summary>
+    public static void Ring(Graphics g, RectangleF bounds, float radius, float width) =>
+        Stroke(g, RectangleF.Inflate(bounds, width / 2f, width / 2f), radius, Theme.AccentInk, width);
+}
+
+/// <summary>A control that gets the focus ring around it while the keyboard is on it.</summary>
+interface IFocusRinged
+{
+    bool ShowsRing { get; }
+    /// <summary>The ring's corner radius, in device pixels.</summary>
+    int RingRadius { get; }
+}
+
+/// <summary>
+/// The keyboard's focus ring. It sits outside the focused control, where the control itself can't draw, so every
+/// container around it calls <see cref="Paint"/> and draws the part that falls on it; the control draws its corners.
+/// </summary>
+static class FocusRing
+{
+    static Control? current;
+
+    /// <summary>Call when <paramref name="control"/> gains or loses the focus, or starts or stops showing it.</summary>
+    public static void Track(Control control)
     {
-        var rect = new RectangleF(bounds.X + 1, bounds.Y + 1, bounds.Width - 3, bounds.Height - 3);
-        Stroke(g, rect, radius, Theme.Text, 2);
+        var shows = control is IFocusRinged { ShowsRing: true };
+        if (shows == (current == control)) return;
+        var old = current;
+        current = shows ? control : null;
+        Repaint(old);
+        Repaint(current);
+    }
+
+    static Rectangle BoundsIn(Control container, Control control) =>
+        container.RectangleToClient(control.RectangleToScreen(control.ClientRectangle));
+
+    static void Repaint(Control? control)
+    {
+        if (control is null || control.IsDisposed || !control.IsHandleCreated) return;
+        control.Invalidate();
+        for (var parent = control.Parent; parent is not null; parent = parent.Parent)
+            if (parent.IsHandleCreated) parent.Invalidate(Rectangle.Inflate(BoundsIn(parent, control), 8, 8));
+    }
+
+    public static void Paint(Graphics g, Control container)
+    {
+        if (current is not IFocusRinged ringed || current.IsDisposed || !current.Visible) return;
+        if (container != current && !container.Contains(current)) return;
+        var mode = g.SmoothingMode;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        PaintUtil.Ring(g, BoundsIn(container, current), ringed.RingRadius, container.LogicalToDeviceUnits(2));
+        g.SmoothingMode = mode;
     }
 }
 
@@ -321,16 +381,24 @@ static class WindowChrome
     static extern bool IsZoomed(IntPtr hwnd);
 
     [DllImport("user32.dll")]
+    static extern bool IsIconic(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
     static extern bool TrackMouseEvent(ref TrackMouse track);
 
     [DllImport("user32.dll")]
     static extern bool ReleaseCapture();
 
     [DllImport("user32.dll")]
+    public static extern IntPtr WindowFromDC(IntPtr hdc);
+
+    [DllImport("user32.dll")]
     static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
 
     /// <summary>True while the window is maximized, read from Windows (the form's own state can lag inside a size message).</summary>
     public static bool Maximized(Form form) => form.IsHandleCreated && IsZoomed(form.Handle);
+
+    public static bool Minimized(Form form) => form.IsHandleCreated && IsIconic(form.Handle);
 
     /// <summary>The width of the sizing frame, padding included: what a maximized window hangs past the screen's edge.</summary>
     public static int FrameThickness(Form form)
@@ -385,6 +453,33 @@ static class WindowChrome
         };
     }
 
+    /// <summary>Lets the pointer move a window that has no title bar. Call it from the window's MouseDown.</summary>
+    public static void Drag(Form form)
+    {
+        ReleaseCapture();
+        SendMessage(form.Handle, WM_NCLBUTTONDOWN, HTCAPTION, LParam(Cursor.Position));
+    }
+
+    /// <summary>Rounds the corners of a window without a frame, or of a popup. Windows 10 leaves them square.</summary>
+    public static bool Round(IntPtr window, Color? border = null)
+    {
+        try
+        {
+            var round = 2; // DWMWCP_ROUND
+            if (border is { } color)
+            {
+                var edge = ColorTranslator.ToWin32(color);
+                DwmSetWindowAttribute(window, 34, ref edge, sizeof(int)); // DWMWA_BORDER_COLOR
+            }
+
+            return DwmSetWindowAttribute(window, 33, ref round, sizeof(int)) == 0; // DWMWA_WINDOW_CORNER_PREFERENCE
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>
     /// For the main window, whose top bar is its caption: keeps one pixel of frame along the top, which brings back the
     /// shadow and top border once the caption is gone, and has Windows ask for the frame's size again, now that the form
@@ -413,7 +508,7 @@ static class WindowChrome
         {
             var dark = Theme.IsDark ? 1 : 0;
             DwmSetWindowAttribute(form.Handle, 20, ref dark, sizeof(int)); // DWMWA_USE_IMMERSIVE_DARK_MODE
-            var caption = ColorTranslator.ToWin32(Theme.Base);
+            var caption = ColorTranslator.ToWin32(form is ISurface card ? card.Surface : Theme.Base);
             DwmSetWindowAttribute(form.Handle, 35, ref caption, sizeof(int)); // DWMWA_CAPTION_COLOR
             var border = ColorTranslator.ToWin32(Theme.WindowBorder);
             DwmSetWindowAttribute(form.Handle, 34, ref border, sizeof(int)); // DWMWA_BORDER_COLOR

@@ -28,7 +28,7 @@ readonly record struct AnchorPlan(long In, long Out, AnchorEnds Ends, int Count,
 /// One segment is active: its in and out handles are the ones the user edits. The others are drawn as kept blocks.
 /// When zoomed in, an overview bar across the top shows the whole clip and the visible window; drag it to pan.
 /// </summary>
-sealed class TimelineControl : Control
+sealed class TimelineControl : Control, IFocusRinged
 {
     enum DragKind { None, Playhead, InHandle, OutHandle, Span, Overview }
     enum HitKind { None, InHandle, OutHandle, Selection, Film, Overview }
@@ -634,7 +634,7 @@ sealed class TimelineControl : Control
         var g = e.Graphics;
         Backdrop.Paint(g, this);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        PaintUtil.Panel(g, ClientRectangle, LogicalToDeviceUnits(14));
+        PaintUtil.Panel(g, ClientRectangle, LogicalToDeviceUnits(12));
         // Bilinear is enough for filmstrip thumbs and much cheaper than HighQualityBicubic.
         g.InterpolationMode = InterpolationMode.Bilinear;
         g.PixelOffsetMode = PixelOffsetMode.Half;
@@ -696,8 +696,19 @@ sealed class TimelineControl : Control
         DrawHandle(g, outX, track, isIn: false);
         DrawPlayhead(g, XOf(Math.Clamp(playhead, 0, totalFrames)), track);
         g.Restore(state);
-        if (Focused && ShowFocusCues)
-            PaintUtil.FocusRing(g, ClientRectangle, LogicalToDeviceUnits(14));
+        FocusRing.Paint(g, this);
+    }
+
+    public bool ShowsRing => Focused && ShowFocusCues;
+    public int RingRadius => LogicalToDeviceUnits(13);
+
+    protected override void OnGotFocus(EventArgs e) { FocusRing.Track(this); base.OnGotFocus(e); }
+    protected override void OnLostFocus(EventArgs e) { FocusRing.Track(this); base.OnLostFocus(e); }
+
+    protected override void OnChangeUICues(UICuesEventArgs e)
+    {
+        base.OnChangeUICues(e);
+        FocusRing.Track(this);
     }
 
     protected override void OnMouseDown(MouseEventArgs e)

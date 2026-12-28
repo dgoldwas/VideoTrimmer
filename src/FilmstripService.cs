@@ -135,7 +135,8 @@ sealed class FilmstripService
             gate.Dispose();
         }
 
-        if (buildGeneration != generation || owner.IsDisposed)
+        // Canceling the old build can finish it right here, before the new one has its generation.
+        if (buildGeneration != generation || token.IsCancellationRequested || owner.IsDisposed)
         {
             if (displayedStrip != slots)
                 Release(slots);
@@ -192,7 +193,11 @@ sealed class FilmstripService
                 if (owner.IsDisposed || !owner.IsHandleCreated)
                     bitmap?.Dispose();
                 else if (owner.InvokeRequired)
-                    owner.BeginInvoke(Assign);
+                {
+                    // The build must not finish before its thumbnails are in place, or it reports that there are none.
+                    var assigned = owner.BeginInvoke(Assign);
+                    await Task.Factory.FromAsync(assigned, _ => { }).ConfigureAwait(false);
+                }
                 else
                     Assign();
             }

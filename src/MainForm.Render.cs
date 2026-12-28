@@ -45,6 +45,8 @@ public sealed partial class MainForm
             "-y", "-hide_banner", "-loglevel", "error",
             "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30:duration=20",
             "-f", "lavfi", "-i", "sine=frequency=440:duration=20",
+            // Softer than the pattern's own colors, so the window's tint looks as it does over real footage.
+            "-vf", "hue=s=0.35",
             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30",
             "-c:a", "aac",
             clip,
@@ -105,29 +107,41 @@ public sealed partial class MainForm
         UpdateReadouts();
         LayoutChrome();
 
-        using var shortcuts = new ShortcutsDialog { StartPosition = FormStartPosition.Manual, Location = Location };
-        shortcuts.Show(this);
+        await SaveDialogAsync(new ShortcutsDialog(), folder, "7-shortcuts");
+        await SaveDialogAsync(SeparateFilesCard(3), folder, "7-dialog-separate-files");
+        await SaveDialogAsync(MessageBox.Create("holiday_trimmed.mp4 already exists.\n\nReplace it?", "VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, "Replace"), folder, "7-dialog-replace");
+        await SaveDialogAsync(MessageBox.Create("Save the segments of holiday.mp4 as a project?", "VideoTrimmer", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, "Save", "Don't save"), folder, "7-dialog-save");
+
+        // Sample news; nothing was exported.
+        ShowToast(@"Saved: C:\Videos\holiday_trimmed.mp4", fromExport: true);
+        await Task.Delay(200);
+        Save(this, folder, "7-toast");
+        ShowToast("Export failed: The video codec isn't supported in this container.\n\n" + ExportModeCopy.ConvertFailedHint("MP4", exact: false), warning: true);
+        await Task.Delay(200);
+        Save(this, folder, "7-toast-stack");
+        Size = MinimumSize;
         await Task.Delay(300);
-        Save(shortcuts, folder, "7-shortcuts");
-        shortcuts.Close();
+        Save(this, folder, "7-toast-stack-small");
+        Size = originalSize;
 
-        // Settings, then the light theme with another accent. Nothing here is saved.
-        using (var dark = new SettingsDialog(new AppSettings()) { StartPosition = FormStartPosition.Manual, Location = Location })
-        {
-            dark.Show(this);
-            await Task.Delay(300);
-            Save(dark, folder, "8-settings");
-            dark.Close();
-        }
+        // The keyboard's focus ring, which otherwise shows only once Tab is pressed.
+        ShowFocusRings(this);
+        exportBar.Export.Focus();
+        await Task.Delay(200);
+        Save(this, folder, "7-focus-button");
+        timeline.Focus();
+        await Task.Delay(200);
+        Save(this, folder, "7-focus-timeline");
 
+        // Preferences, then the light theme with another accent. Nothing here is saved.
+        await SaveDialogAsync(new PreferencesDialog(new AppSettings()), folder, "8-preferences");
+        await SaveDialogAsync(new PreferencesDialog(new AppSettings()), folder, "8-preferences-smallest", smallest: true);
+        await SaveDialogAsync(new PreferencesDialog(new AppSettings()), folder, "8-preferences-focus", focusRings: true);
         Theme.Apply(dark: false, "Sky");
         await Task.Delay(300);
         Save(this, folder, "9-light");
-        using var light = new SettingsDialog(new AppSettings { DarkTheme = false, Accent = "Sky" }) { StartPosition = FormStartPosition.Manual, Location = Location };
-        light.Show(this);
-        await Task.Delay(300);
-        Save(light, folder, "9-light-settings");
-        light.Close();
+        await SaveDialogAsync(new PreferencesDialog(new AppSettings { DarkTheme = false, Accent = "Sky" }), folder, "9-light-preferences");
+        await SaveDialogAsync(MessageBox.Create("holiday_trimmed.mp4 already exists.\n\nReplace it?", "VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, "Replace"), folder, "9-light-dialog");
         Save(Popup(topBar.FileMenu), folder, "9-light-menu", close: true);
     }
 
@@ -190,6 +204,41 @@ public sealed partial class MainForm
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
     }
 
+    /// <summary>Shows a dialog over the window without waiting on it, saves its picture and closes it.</summary>
+    async Task SaveDialogAsync(Form dialog, string folder, string name, bool smallest = false, bool focusRings = false)
+    {
+        using (dialog)
+        {
+            dialog.StartPosition = FormStartPosition.Manual;
+            dialog.Location = Location;
+            // Closing Preferences without OK puts back the look its settings had, which is the one showing.
+            dialog.Show(this);
+            if (smallest) dialog.Size = dialog.MinimumSize;
+            if (focusRings)
+            {
+                // The first paint asks Windows to hide the cues, so wait for that before showing them.
+                await Task.Delay(300);
+                ShowFocusRings(dialog);
+                dialog.Activate();
+            }
+
+            await Task.Delay(300);
+            Save(dialog, folder, name);
+            dialog.Close();
+        }
+    }
+
+    static void ShowFocusRings(Form form) => SendMessage(form.Handle, 0x0127, (IntPtr)(2 | (1 << 16)), IntPtr.Zero); // WM_CHANGEUISTATE: UIS_CLEAR, UISF_HIDEFOCUS
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out WindowChrome.Rect value, int size);
+
     static ToolStripDropDown Popup(ToolStripMenuItem menu)
     {
         menu.ShowDropDown();
@@ -206,10 +255,37 @@ public sealed partial class MainForm
         }
     }
 
+    /// <summary>A window as Windows shows it, frame, rounded corners and all, even when others cover it; a control as it draws itself.</summary>
+    static Bitmap Picture(Control control)
+    {
+        var bitmap = new Bitmap(control.Width, control.Height);
+        if (control is Form)
+        {
+            using (var g = Graphics.FromImage(bitmap))
+            {
+                var hdc = g.GetHdc();
+                var drawn = PrintWindow(control.Handle, hdc, 2); // PW_RENDERFULLCONTENT
+                g.ReleaseHdc(hdc);
+                if (drawn && DwmGetWindowAttribute(control.Handle, 9, out var frame, 16) == 0) // DWMWA_EXTENDED_FRAME_BOUNDS
+                {
+                    // The window's own size takes in the invisible borders it is resized by.
+                    var visible = Rectangle.Intersect(new Rectangle(Point.Empty, bitmap.Size),
+                        Rectangle.FromLTRB(frame.Left - control.Left, frame.Top - control.Top, frame.Right - control.Left, frame.Bottom - control.Top));
+                    if (visible is { Width: > 0, Height: > 0 })
+                    {
+                        using (bitmap) return bitmap.Clone(visible, bitmap.PixelFormat);
+                    }
+                }
+            }
+        }
+
+        control.DrawToBitmap(bitmap, new Rectangle(Point.Empty, control.Size));
+        return bitmap;
+    }
+
     static void Save(Control control, string folder, string name, bool close = false)
     {
-        using var bitmap = new Bitmap(control.Width, control.Height);
-        control.DrawToBitmap(bitmap, new Rectangle(Point.Empty, control.Size));
+        using var bitmap = Picture(control);
         bitmap.Save(Path.Combine(folder, name + ".png"), System.Drawing.Imaging.ImageFormat.Png);
         // The menu bar keeps its drop-downs, so they are only closed.
         if (close && control is ToolStripDropDown menu)

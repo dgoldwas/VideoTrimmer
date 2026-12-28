@@ -66,7 +66,7 @@ public sealed partial class MainForm
                 SetStatus($"VideoTrimmer is up to date (version {UpdateService.CurrentVersion}).", StatusKind.Good);
             // A release found in the background is only announced once, and never over an export or playback.
             else if (!manual && availableUpdate is { } found && known != updateLabel && !exporting && !player.IsPlaying)
-                SetStatus($"VideoTrimmer {found.Version} is available. Open the Help menu to update.", StatusKind.Info);
+                ShowToast($"VideoTrimmer {found.Version} is available. Open the Help menu to update.");
         }
         catch (OperationCanceledException) when (updateLifetime.IsCancellationRequested) { }
         catch (Exception ex)
@@ -110,7 +110,7 @@ public sealed partial class MainForm
         var reopen = input is null ? "" : " with this video";
         if (MessageBox.Show(this,
                 $"VideoTrimmer {update.Version} is available. You have {UpdateService.CurrentVersion}.\n\nDownload it{size} and install it now? VideoTrimmer will close, Windows will ask for permission to install, and VideoTrimmer will open again{reopen} when the update is done. Your segments are not kept.",
-                "Update VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
+                "Update VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Information, "Update") != DialogResult.OK) return;
 
         updateBusy = true;
         try

@@ -6,7 +6,7 @@ namespace VideoTrimmer;
 /// <summary>
 /// Colors and fonts. The window is a base that takes a little color from the current frame (see <see cref="Backdrop"/>);
 /// panels and controls are flat translucent fills over it, so nothing is blurred at paint time. The colors come in a light
-/// and a dark theme with one of several accents, chosen in Settings; <see cref="Apply"/> switches them and raises
+/// and a dark theme with one of several accents, chosen in Preferences; <see cref="Apply"/> switches them and raises
 /// <see cref="Changed"/>. Whatever sits on the video itself (cut shading, timecode tags, the playhead) stays the same in both.
 /// </summary>
 static class Theme
@@ -68,6 +68,33 @@ static class Theme
     public static Color MenuBorder { get; private set; }
     /// <summary>The window's one-pixel border, drawn by Windows.</summary>
     public static Color WindowBorder { get; private set; }
+
+    // Controls, dialogs and toasts, with WB Tunes' values so the apps match.
+    /// <summary>Paragraphs in dialogs, and a button's label while it is pressed.</summary>
+    public static Color Body { get; private set; }
+    /// <summary>The solid card behind dialogs and Preferences.</summary>
+    public static Color Dialog { get; private set; }
+    public static Color DialogBorder { get; private set; }
+    public static Color Toast { get; private set; }
+    public static Color ToastBorder { get; private set; }
+    /// <summary>The button that confirms replacing or deleting something. Its label is white.</summary>
+    public static Color DangerFill { get; private set; }
+    /// <summary>A button that can't be used now.</summary>
+    public static Color Disabled { get; private set; }
+    /// <summary>Text boxes: the see-through field fill worked out over a panel, since a text box must be opaque.</summary>
+    public static Color Field { get; private set; }
+    public static Color FieldFocused { get; private set; }
+    /// <summary>Dropdowns, which are painted and so can be see-through.</summary>
+    public static Color DropdownFill { get; private set; }
+    public static Color FieldBorder { get; private set; }
+    public static Color BorderHover { get; private set; }
+    public static Color SegmentFill { get; private set; }
+    public static Color TabHover { get; private set; }
+    public static Color TabSelected { get; private set; }
+    /// <summary>The bar beside the selected side tab: the accent, or near-black on light, where a pale accent would vanish.</summary>
+    public static Color SelectionMark { get; private set; }
+    /// <summary>An open menu's name in the menu bar.</summary>
+    public static Color MenuBarPressed { get; private set; }
     /// <summary>How strongly the backdrop takes the frame's color: less on the light base, where a tint shows more.</summary>
     public static float BackdropStrength { get; private set; }
 
@@ -107,7 +134,8 @@ static class Theme
 
     static Color[] Roles() =>
     [
-        Base, Text, Muted, Faint, Accent, OnAccent, AccentInk, Good, Caution, PanelFill, PanelBorder, PanelHighlight, ControlFill,
+        // The fields come first: they set a text box's BackColor, and on light they share white with other roles.
+        Field, FieldFocused, Base, Text, Muted, Faint, Accent, OnAccent, AccentInk, Good, Caution, PanelFill, PanelBorder, PanelHighlight, ControlFill,
         ControlHover, ControlPressed, ControlBorder, Selected, Hairline, Outline, OutlineStrong, Well, WellBorder, Menu, MenuBorder,
         WindowBorder,
     ];
@@ -119,6 +147,7 @@ static class Theme
         Accent = dark ? tint.Dark : tint.LightFill;
         AccentInk = dark ? tint.Dark : tint.LightInk;
         OnAccent = ReadableOn(Accent);
+        DangerFill = Hex(0xC4453B);
         if (dark)
         {
             Base = Color.FromArgb(13, 15, 19);
@@ -130,11 +159,11 @@ static class Theme
             PanelFill = Color.FromArgb(14, 255, 255, 255);
             PanelBorder = Color.FromArgb(26, 255, 255, 255);
             PanelHighlight = Color.FromArgb(18, 255, 255, 255);
-            ControlFill = Color.FromArgb(16, 255, 255, 255);
-            ControlHover = Color.FromArgb(30, 255, 255, 255);
-            ControlPressed = Color.FromArgb(56, 0, 0, 0);
+            ControlFill = Color.FromArgb(18, 255, 255, 255);
+            ControlHover = Color.FromArgb(31, 255, 255, 255);
+            ControlPressed = Color.FromArgb(13, 255, 255, 255);
             ControlBorder = Color.FromArgb(26, 255, 255, 255);
-            Selected = Color.FromArgb(36, 255, 255, 255);
+            Selected = Color.FromArgb(33, 255, 255, 255);
             Hairline = Color.FromArgb(20, 255, 255, 255);
             Outline = Color.FromArgb(40, 255, 255, 255);
             OutlineStrong = Color.FromArgb(110, 255, 255, 255);
@@ -144,6 +173,22 @@ static class Theme
             MenuBorder = Color.FromArgb(54, 59, 70);
             WindowBorder = Color.FromArgb(40, 44, 52);
             BackdropStrength = 0.22f;
+            Body = Hex(0xD6D6DA);
+            Dialog = Hex(0x232326);
+            DialogBorder = Color.FromArgb(26, 255, 255, 255);
+            Toast = Hex(0x343439);
+            ToastBorder = Color.FromArgb(36, 255, 255, 255);
+            Disabled = Color.FromArgb(9, 255, 255, 255);
+            Field = Color.FromArgb(40, 42, 45);
+            FieldFocused = Color.FromArgb(47, 49, 52);
+            DropdownFill = Color.FromArgb(15, 255, 255, 255);
+            FieldBorder = Color.FromArgb(23, 255, 255, 255);
+            BorderHover = Color.FromArgb(71, 255, 255, 255);
+            SegmentFill = Color.FromArgb(15, 255, 255, 255);
+            TabHover = Color.FromArgb(15, 255, 255, 255);
+            TabSelected = Color.FromArgb(23, 255, 255, 255);
+            SelectionMark = AccentInk;
+            MenuBarPressed = Color.FromArgb(56, 0, 0, 0);
         }
         else
         {
@@ -158,7 +203,7 @@ static class Theme
             PanelHighlight = Color.FromArgb(220, 255, 255, 255);
             ControlFill = Color.FromArgb(13, 0, 0, 0);
             ControlHover = Color.FromArgb(23, 0, 0, 0);
-            ControlPressed = Color.FromArgb(36, 0, 0, 0);
+            ControlPressed = Color.FromArgb(8, 0, 0, 0);
             ControlBorder = Color.FromArgb(31, 0, 0, 0);
             Selected = Color.White;
             Hairline = Color.FromArgb(22, 0, 0, 0);
@@ -170,6 +215,22 @@ static class Theme
             MenuBorder = Color.FromArgb(214, 214, 219);
             WindowBorder = Color.FromArgb(200, 200, 206);
             BackdropStrength = 0.16f;
+            Body = Hex(0x2C2C31);
+            Dialog = Hex(0xFBFBFC);
+            DialogBorder = Color.FromArgb(23, 0, 0, 0);
+            Toast = Color.White;
+            ToastBorder = Color.FromArgb(31, 0, 0, 0);
+            Disabled = Color.FromArgb(8, 0, 0, 0);
+            Field = Color.White;
+            FieldFocused = Color.White;
+            DropdownFill = Color.White;
+            FieldBorder = Color.FromArgb(31, 0, 0, 0);
+            BorderHover = Color.FromArgb(77, 0, 0, 0);
+            SegmentFill = Color.FromArgb(13, 0, 0, 0);
+            TabHover = Color.FromArgb(13, 0, 0, 0);
+            TabSelected = Color.FromArgb(18, 0, 0, 0);
+            SelectionMark = Text;
+            MenuBarPressed = Color.FromArgb(36, 0, 0, 0);
         }
     }
 
@@ -215,6 +276,7 @@ static class Theme
             }
 
             if (Contrast(Text, Base) < 7 || Contrast(Muted, Base) < 4.5) errors.Add($"{(theme ? "dark" : "light")}: text contrast is too low");
+            if (Contrast(Body, Dialog) < 7 || Contrast(Muted, Dialog) < 4.5 || Contrast(Text, Toast) < 7) errors.Add($"{(theme ? "dark" : "light")}: text contrast in dialogs and toasts is too low");
         }
 
         Set(dark, tint);
@@ -231,6 +293,9 @@ static class Theme
     public static Font Ui(float size, FontStyle style = FontStyle.Regular) => style == FontStyle.Bold
         ? Get(strong, size, strong == "Segoe UI" ? FontStyle.Bold : FontStyle.Regular)
         : Get("Segoe UI", size, style);
+
+    /// <summary>Windows' own icon font, for the icons WB Tunes also uses: side tabs, dialogs and toasts.</summary>
+    public static Font Glyph(float size) => Get(installed.Contains("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets", size, FontStyle.Regular);
 
     public static Font Mono(float size) => Get(mono, size, FontStyle.Regular);
 

@@ -1,5 +1,14 @@
 # Updates
 
+## 2026-12-28 (2026.12.28.01)
+
+- **Settings is now Preferences** (**Edit** menu or `Ctrl+,`), with its sections down the left side as in WB Tunes. **OK** or `Enter` keeps the changes; **Cancel** or `Esc` puts the saved look back.
+- Buttons, fields, dropdowns, segmented controls, tooltips, the progress bar and the keyboard focus ring match WB Tunes, and the main panels have the same 12-pixel corners.
+- Questions appear in the app's own dialogs instead of Windows message boxes, with the main button at the right. The main button names what it does, such as **Replace**, **Save** or **Update**.
+- **Windows remember where they were.** The main window and Preferences reopen with their last position, size and maximized state, and the shortcuts sheet with its position. A window whose monitor is gone or has changed is fitted onto one that is there. Before, every window opened at its default size in the center.
+- Results and problems pop up over the bottom right of the picture instead of in the status strip or a message box. News goes away after 8 to 30 seconds; problems and finished exports stay until dismissed.
+- Fixed a false "No preview frames could be created" message when the filmstrip was rebuilt while still loading.
+
 ## 2026-12-02 (2026.12.02.02)
 
 - **Smaller installer, shared with the other Warm Butter apps.** Setup is about 67 MB instead of 114 MB. Installed copies now share two things with the other installed Warm Butter apps instead of carrying their own:

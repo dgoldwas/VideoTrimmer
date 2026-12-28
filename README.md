@@ -76,8 +76,8 @@ Dark or light, with seven accent colors. The backdrop picks up a soft tint from 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/settings.png" alt="Settings: theme and accent color" width="100%"><br>
-      <b>Make it yours.</b> Pick a theme and accent in Settings (<code>Ctrl+,</code>). Changes show instantly.
+      <img src="docs/images/settings.png" alt="Preferences: theme and accent color" width="100%"><br>
+      <b>Make it yours.</b> Pick a theme and accent in Preferences (<code>Ctrl+,</code>). Changes show instantly.
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/shortcuts.png" alt="The keyboard shortcuts sheet" width="100%"><br>
@@ -113,11 +113,11 @@ Works with MKV, MP4, MOV, AVI, WebM, TS, M2TS, WMV and more. Requires 64-bit Win
 - **HDR → SDR:** PQ/HDR10 and HLG exports automatically re-encode to SDR BT.709 using FrameGrabber's linear-light Mobius tone map. Dolby Vision uses libplacebo to apply its metadata; compatible HDR10/HLG base layers can fall back to the CPU pipeline. Dolby Vision without a compatible base layer requires a working Vulkan driver and the packaged FFmpeg. Ten-bit SDR is not mistaken for HDR.
 - HDR processing also applies to still previews, the filmstrip, segment thumbnails and playback, at preview resolution.
 - **Export size:** Exact frames offers Source resolution or Up to 1080p (faster). The 1080p option fits the picture inside 1920×1080 without enlarging smaller sources. Balanced uses x264 veryfast at CRF 23; High keeps the slower CRF 18 encode. A faster preset can produce larger files at the same CRF.
-- Status, errors and export progress appear in a dedicated strip below the timeline. Export has a separate progress bar and percentage, and Cancel stays beside the Export button.
+- Work under way and hints appear in a strip below the timeline. Results and problems pop up over the picture: news goes away by itself, while problems and finished exports stay until you close them. Export has a separate progress bar and percentage, and Cancel stays beside the Export button.
 - Exact mode offers High / Balanced / Small quality presets and an optional copy-audio setting.
 - When the source has subtitle tracks, Exact mode can burn one into the picture. Text subtitles (SRT, ASS, mov_text, WebVTT) are drawn with libass, using any fonts the file carries; picture subtitles (Blu-ray PGS, DVD, DVB) are overlaid. The burned file leaves out the subtitle streams so they do not show twice.
 - Keep mapped audio tracks and supported subtitles in Fast video copy; audio tracks are downmixed individually to stereo AAC. Data tracks are omitted.
-- **Settings** (**Edit** menu or `Ctrl+,`): a light or dark theme and one of seven accent colors, the same set as WB Tunes. Choices show at once; **Cancel** puts the saved look back. They are kept in `%LOCALAPPDATA%\VideoTrimmer\settings.json`.
+- **Preferences** (**Edit** menu or `Ctrl+,`): a light or dark theme and one of seven accent colors, the same set as WB Tunes. Choices show at once; **OK** keeps them and **Cancel** puts the saved look back. They are kept in `%LOCALAPPDATA%\VideoTrimmer\settings.json`.
 - Installs to `C:\Program Files\WarmButter\VideoTrimmer` and updates itself from this repository's GitHub releases.
 
 ## Controls
@@ -182,7 +182,7 @@ The project's `<Version>` (YYYY.MM.DD.##) is the only place the version is set. 
 
 `build.ps1` (which `build-installer.ps1` runs) makes two builds. The portable copy, `artifacts\VideoTrimmer-<version>-win-x64`, is self-contained with FFmpeg in `tools\`. The installer payload, `obj\installer-payload`, is framework-dependent and has no FFmpeg; Setup installs the shared FFmpeg staged in `obj\shared-ffmpeg` and checks for the .NET 8 Desktop Runtime. The FFmpeg build id is set in `SharedFfmpegBuild` (`src\FfmpegRunner.cs`) and `FfmpegBuild` (`installer\VideoTrimmer.iss`), and the build stops if they differ.
 
-`VideoTrimmer.exe --render <folder>` makes a short test clip and saves pictures of the window in its main states (empty, loaded, trimmed, Exact mode, zoomed, exporting), the title bar, the File and Edit menus, the shortcuts sheet and Settings, then the light theme, for checking the UI without clicking through it.
+`VideoTrimmer.exe --render <folder>` makes a short test clip and saves pictures of the window in its main states (empty, loaded, trimmed, Exact mode, zoomed, exporting), the title bar, the File and Edit menus, the shortcuts sheet, sample dialogs and notifications, the keyboard focus ring and Preferences, then the light theme, for checking the UI without clicking through it.
 
 `VideoTrimmer.exe --render-project <project.json> <folder>` checks reopening a supplied project without changing it, saves processed/unprocessed preview comparisons, and silently exercises the playback decoder. `dotnet run --project tests/ExportVerification.csproj -- --project <project.json> <folder>` verifies full separate and stitched 1080p exports against the saved frame counts, output color tags and stream counts; use the packaged FFmpeg on `PATH`. These diagnostics write only to the requested output folder.
 
@@ -206,6 +206,7 @@ The audio waveform under the filmstrip is turned off for now (`WaveformEnabled` 
 - `src\`: all application source.
   - `Program.cs`, `MainForm.cs`: application entry and main window.
   - `Theme.cs`, `Glass.cs`, `UiControls.cs`, `TimelineControl.cs`: colors and fonts, the frame-tinted backdrop and glass painting, custom controls, and the filmstrip timeline.
+  - `Dialogs.cs`, `Toast.cs`: glass dialogs, Preferences and the shortcuts sheet; notifications and tooltips.
   - `ExportModeCopy.cs`, `ExactExportOptions.cs`, `OutputFormat.cs`: export-mode copy, presets, and output containers.
   - `TimeMath.cs`, `FfmpegRunner.cs`, `MediaProbe.cs`, `StillCapture.cs`, `FilmstripService.cs`, `ExportService.cs`: frame math, FFmpeg helpers, probe, stills, filmstrip, and export plans.
   - `CutList.cs`, `AudioWaveform.cs`, `EditPlayer.cs`: multi-cut segments, the waveform, and playback of the edit.

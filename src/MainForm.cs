@@ -14,7 +14,7 @@ public sealed partial class MainForm : Form
     readonly System.Windows.Forms.Timer previewTimer = new() { Interval = 60 };
     readonly System.Windows.Forms.Timer accurateTimer = new() { Interval = 220 };
     readonly System.Windows.Forms.Timer filmTimer = new() { Interval = 200 };
-    readonly ToolTip tips = new() { ShowAlways = true };
+    readonly GlassToolTip tips = new();
     readonly string? startupPath;
     readonly AppSettings settings;
 
@@ -113,10 +113,7 @@ public sealed partial class MainForm : Form
             if (key != filmstrip.Current && key != filmstrip.Building)
                 StartFilmstrip(key);
         };
-        if (runner.Ffmpeg is null || runner.Ffprobe is null)
-            SetStatus("FFmpeg not found — install it or place ffmpeg.exe and ffprobe.exe beside this app.", StatusKind.Error);
-        else
-            SetStatus("Ready.", StatusKind.Info);
+        ShowIdle();
         if (checkForUpdates) StartUpdateChecks();
         else ShowVersion();
     }
@@ -227,7 +224,11 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>The window itself shows the backdrop in the gaps between its controls.</summary>
-    protected override void OnPaintBackground(PaintEventArgs e) => Backdrop.Paint(e.Graphics, this);
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        Backdrop.Paint(e.Graphics, this);
+        FocusRing.Paint(e.Graphics, this);
+    }
 
     protected override void OnShown(EventArgs e)
     {
@@ -364,7 +365,7 @@ public sealed partial class MainForm : Form
 
         if (keyData == (Keys.Control | Keys.Oemcomma))
         {
-            ShowSettings();
+            ShowPreferences();
             return true;
         }
 
@@ -506,6 +507,7 @@ public sealed partial class MainForm : Form
         }
         finally
         {
+            LayoutToasts();
             layingOut = false;
         }
     }
@@ -571,8 +573,7 @@ public sealed partial class MainForm : Form
 
         if (runner.Ffprobe is null)
         {
-            SetStatus("Bundled FFprobe is missing. Reinstall VideoTrimmer.", StatusKind.Error);
-            MessageBox.Show(this, "The bundled FFprobe executable is missing. Please reinstall VideoTrimmer.", "VideoTrimmer", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            SetStatus("The bundled FFprobe executable is missing. Please reinstall VideoTrimmer.", StatusKind.Error);
             return;
         }
 
@@ -600,7 +601,6 @@ public sealed partial class MainForm : Form
         {
             if (generation != loadGeneration || IsDisposed) return;
             SetStatus("Could not read video: " + ex.Message, StatusKind.Error);
-            MessageBox.Show(this, "Video metadata could not be read.\n\n" + ex.Message, "VideoTrimmer", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
@@ -1125,7 +1125,7 @@ public sealed partial class MainForm : Form
         if (exporting || !timeline.HasMedia || input is null) return;
         if (runner.Ffmpeg is null)
         {
-            MessageBox.Show(this, "FFmpeg is required. See README.md.", "VideoTrimmer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            SetStatus("FFmpeg is required. See README.md.", StatusKind.Error);
             return;
         }
 
@@ -1184,6 +1184,7 @@ public sealed partial class MainForm : Form
         if (exact && exportBar.ExactOptions.BurnSubtitles is not null) mode += " with subtitles";
         if (segments.Count > 1) mode += $" of {segments.Count} segments";
         exporting = true;
+        ClearExportToasts();
         PauseWaveform();
         timeline.Locked = true;
         exportBar.SetBusy(true);
@@ -1236,7 +1237,7 @@ public sealed partial class MainForm : Form
                 done += step.Weight;
             }
 
-            SetStatus(separate ? $"Saved {outputs.Count} files: {Path.GetFileName(outputs[0])} … {Path.GetFileName(outputs[^1])} in {Path.GetDirectoryName(outputs[0])}" : "Saved: " + output, StatusKind.Good);
+            SetStatus(separate ? $"Saved {outputs.Count} files: {Path.GetFileName(outputs[0])} … {Path.GetFileName(outputs[^1])} in {Path.GetDirectoryName(outputs[0])}" : "Saved: " + output, StatusKind.Good, fromExport: true);
         }
         catch (OperationCanceledException)
         {
@@ -1249,11 +1250,9 @@ public sealed partial class MainForm : Form
             if (activeOutput is not null) ExportService.TryDelete(activeOutput);
             if (!IsDisposed)
             {
-                SetStatus("Export failed: " + ex.Message, StatusKind.Error);
                 // A change of container fails when a stream cannot go into the new one; say what to do about it.
                 var hint = remux is null ? "" : ExportModeCopy.ConvertFailedHint(OutputFormats.Name(format), exact);
-                if (hint.Length > 0)
-                    MessageBox.Show(this, hint, "VideoTrimmer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                SetStatus("Export failed: " + ex.Message + (hint.Length > 0 ? "\n\n" + hint : ""), StatusKind.Error, fromExport: true);
             }
         }
         finally
@@ -1264,6 +1263,7 @@ public sealed partial class MainForm : Form
             if (!IsDisposed)
             {
                 exportBar.SetBusy(false);
+                if (workStatus.Busy) ShowIdle();
                 UpdateReadouts();
                 LayoutChrome();
                 ResumeWaveform();
@@ -1277,22 +1277,25 @@ public sealed partial class MainForm : Form
     /// </summary>
     bool? AskSeparateFiles(int count)
     {
-        var stitch = new TaskDialogCommandLinkButton("Stitch into one video", "Join the segments in order into a single file, as Play shows them.");
-        var split = new TaskDialogCommandLinkButton($"Save {count} separate files", "Each segment becomes its own file, numbered _01, _02, …");
-        var page = new TaskDialogPage
+        using var card = SeparateFilesCard(count);
+        return card.ShowDialog(this) switch
         {
-            Caption = "VideoTrimmer",
-            Heading = $"Export {count} segments",
-            Text = "How should the segments be saved?",
-            Icon = TaskDialogIcon.None,
-            Buttons = { stitch, split, TaskDialogButton.Cancel },
-            DefaultButton = stitch,
-            AllowCancel = true,
+            DialogResult.Yes => false,
+            DialogResult.No => true,
+            _ => null,
         };
-        var result = TaskDialog.ShowDialog(this, page);
-        if (result == stitch) return false;
-        if (result == split) return true;
-        return null;
+    }
+
+    static GlassCard SeparateFilesCard(int count)
+    {
+        var card = new GlassCard($"Export {count} segments");
+        card.AddText("How should the segments be saved?");
+        card.AddText("One video: join the segments in order into a single file, as Play shows them.");
+        card.AddText($"{count} separate files: each segment becomes its own file, numbered _01, _02, …");
+        card.AddButton("Cancel", DialogResult.Cancel, cancels: true);
+        card.AddButton($"{count} separate files", DialogResult.No);
+        card.AddButton("One video", DialogResult.Yes, ButtonKind.Primary);
+        return card;
     }
 
     void CancelExport()
@@ -1456,11 +1459,92 @@ public sealed partial class MainForm : Form
         catch (ObjectDisposedException) { }
     }
 
-    void SetStatus(string text, StatusKind kind)
+    /// <summary>
+    /// Work under way and hints go in the strip along the bottom. Results and problems are toasts instead, never both.
+    /// </summary>
+    /// <param name="fromExport">The end of an export. It stays until dismissed, as exports often finish with nobody watching.</param>
+    void SetStatus(string text, StatusKind kind, bool fromExport = false)
+    {
+        if (kind is StatusKind.Good or StatusKind.Error)
+        {
+            ShowToast(text, warning: kind == StatusKind.Error, fromExport);
+            // What the strip said before is over, unless it is still counting an export or the filmstrip.
+            if (!exporting && filmstrip.Building is null) ShowIdle();
+            return;
+        }
+
+        WriteStrip(text, kind);
+    }
+
+    void WriteStrip(string text, StatusKind kind)
     {
         workStatus.SetStatus(text, kind);
         // The bar shortens a long message; the tooltip has all of it.
         tips.SetToolTip(workStatus.Message, text);
+    }
+
+    void ShowIdle()
+    {
+        // Not news but a lasting state, so it stays in the strip.
+        if (runner.Ffmpeg is null || runner.Ffprobe is null)
+            WriteStrip("FFmpeg not found — install it or place ffmpeg.exe and ffprobe.exe beside this app.", StatusKind.Error);
+        else
+            WriteStrip(ReadyHint, StatusKind.Info);
+    }
+
+    const int MaxToasts = 3;
+    readonly List<(Toast Toast, bool FromExport)> toasts = new();
+
+    /// <summary>Shows news over the bottom right of the picture. The same news again replaces the toast it is already in.</summary>
+    void ShowToast(string text, bool warning = false, bool fromExport = false)
+    {
+        if (toasts.Find(shown => shown.Toast.AccessibleName == text).Toast is { } same) RemoveToast(same);
+        while (toasts.Count >= MaxToasts)
+            RemoveToast((toasts.Find(shown => !shown.Toast.StaysUntilDismissed).Toast ?? toasts[0].Toast));
+        var toast = new Toast(text, warning, sticky: fromExport);
+        toast.Dismissed += RemoveToast;
+        toasts.Add((toast, fromExport));
+        WireDrop(toast);
+        Controls.Add(toast);
+        toast.BringToFront();
+        LayoutToasts();
+        toast.Announce();
+    }
+
+    void RemoveToast(Toast toast)
+    {
+        // The keyboard goes back to the timeline rather than on to a text box, where the editing keys would type.
+        if (toast.ContainsFocus && timeline.Visible) timeline.Focus();
+        toasts.RemoveAll(shown => shown.Toast == toast);
+        Controls.Remove(toast);
+        LayoutToasts();
+        // It may be inside its own close button's click.
+        if (IsHandleCreated) BeginInvoke(toast.Dispose);
+        else toast.Dispose();
+    }
+
+    /// <summary>A new export makes the last one's result old news.</summary>
+    void ClearExportToasts()
+    {
+        foreach (var (toast, _) in toasts.Where(shown => shown.FromExport).ToList()) RemoveToast(toast);
+    }
+
+    /// <summary>
+    /// Newest at the bottom, 8 apart. They sit in the corner of the picture, not of the window, where they would cover
+    /// Export and its Cancel.
+    /// </summary>
+    void LayoutToasts()
+    {
+        if (!IsHandleCreated || toasts.Count == 0) return;
+        var area = timeline.HasMedia ? previewHost.Bounds : drop.Bounds;
+        var width = Math.Min(S(380), area.Width - S(32));
+        var bottom = area.Bottom - S(16);
+        foreach (var (toast, _) in Enumerable.Reverse(toasts))
+        {
+            var height = toast.Arrange(width);
+            toast.SetBounds(area.Right - S(16) - width, bottom - height, width, height);
+            bottom = toast.Top - S(8);
+        }
     }
 
     void ShowShortcuts()
@@ -1469,11 +1553,11 @@ public sealed partial class MainForm : Form
         dialog.ShowDialog(this);
     }
 
-    void ShowSettings()
+    void ShowPreferences()
     {
-        using var dialog = new SettingsDialog(settings);
+        using var dialog = new PreferencesDialog(settings);
         if (dialog.ShowDialog(this) == DialogResult.OK && !settings.Save())
-            SetStatus("The settings couldn't be saved, so they last only until VideoTrimmer closes.", StatusKind.Error);
+            SetStatus("The preferences couldn't be saved, so they last only until VideoTrimmer closes.", StatusKind.Error);
     }
 
     /// <summary>

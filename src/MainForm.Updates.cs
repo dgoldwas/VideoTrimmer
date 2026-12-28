@@ -66,7 +66,7 @@ public sealed partial class MainForm
                 SetStatus($"VideoTrimmer is up to date (version {UpdateService.CurrentVersion}).", StatusKind.Good);
             // A release found in the background is only announced once, and never over an export or playback.
             else if (!manual && availableUpdate is { } found && known != updateLabel && !exporting && !player.IsPlaying)
-                SetStatus($"VideoTrimmer {found.Version} is available. Open the Help menu to update.", StatusKind.Info);
+                ShowToast($"VideoTrimmer {found.Version} is available. Open the Help menu to update.");
         }
         catch (OperationCanceledException) when (updateLifetime.IsCancellationRequested) { }
         catch (Exception ex)

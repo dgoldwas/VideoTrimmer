@@ -6,7 +6,7 @@ namespace VideoTrimmer;
 /// A control that paints the window's backdrop under itself, so it looks see-through without any real transparency.
 /// One that sits on a glass panel adds the panel's tint, which makes it blend into the panel around it.
 /// </summary>
-abstract class GlassControl : Control
+abstract class GlassControl : Control, IFocusRinged
 {
     protected const TextFormatFlags Line = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine
         | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
@@ -53,14 +53,27 @@ abstract class GlassControl : Control
         if (OnPanel) g.FillRectangle(PanelBrush, ClientRectangle);
     }
 
+    /// <summary>Whether keyboard focus shows as a ring around the whole control. Fields color their border instead.</summary>
+    protected virtual bool RingsWhenFocused => GetStyle(ControlStyles.Selectable) && TabStop;
+
+    public bool ShowsRing => RingsWhenFocused && Focused && ShowFocusCues;
+    public virtual int RingRadius => S(9);
+
     protected int S(int logical) => LogicalToDeviceUnits(logical);
 
     protected static int TextWidth(string text, Font font) =>
         text.Length == 0 ? 0 : TextRenderer.MeasureText(text, font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width;
 
     protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
-    protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
-    protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+    protected override void OnGotFocus(EventArgs e) { Invalidate(); FocusRing.Track(this); base.OnGotFocus(e); }
+    protected override void OnLostFocus(EventArgs e) { Invalidate(); FocusRing.Track(this); base.OnLostFocus(e); }
+
+    protected override void OnChangeUICues(UICuesEventArgs e)
+    {
+        base.OnChangeUICues(e);
+        Invalidate();
+        FocusRing.Track(this);
+    }
 }
 
 /// <summary>Painted text. A stock Label cannot show the backdrop through itself.</summary>
@@ -68,7 +81,7 @@ sealed class GlassLabel : GlassControl
 {
     public GlassLabel()
     {
-        Font = Theme.Ui(9.5f);
+        Font = Theme.Ui(9.75f);
         TabStop = false;
         AccessibleRole = AccessibleRole.StaticText;
     }
@@ -77,12 +90,14 @@ sealed class GlassLabel : GlassControl
     /// <summary>Wraps onto several lines from the top, for the export explanation.</summary>
     public bool Wrap { get; set; }
 
+    // TextBoxControl also breaks inside a word too long for the line, such as a path.
+    const TextFormatFlags Wrapped = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl;
+
     public int MeasureWidth() => TextWidth(Text, Font);
 
     public int MeasureWidth(string text) => TextWidth(text, Font);
 
-    public int MeasureHeight(int width) => TextRenderer.MeasureText(Text, Font, new Size(Math.Max(40, width), int.MaxValue),
-        TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak).Height;
+    public int MeasureHeight(int width) => TextRenderer.MeasureText(Text, Font, new Size(Math.Max(40, width), int.MaxValue), Wrapped).Height;
 
     protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
     protected override void OnForeColorChanged(EventArgs e) { Invalidate(); base.OnForeColorChanged(e); }
@@ -92,7 +107,7 @@ sealed class GlassLabel : GlassControl
         PaintBase(e.Graphics);
         if (Text.Length == 0) return;
         var flags = Wrap
-            ? TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak
+            ? Wrapped | TextFormatFlags.EndEllipsis
             : Line | Align switch
             {
                 ContentAlignment.MiddleRight => TextFormatFlags.Right,
@@ -103,11 +118,11 @@ sealed class GlassLabel : GlassControl
     }
 }
 
-enum ButtonKind { Primary, Glass, Quiet, Caution }
+enum ButtonKind { Primary, Glass, Quiet, Danger }
 
 /// <summary>
 /// The one button, in four weights: Primary (one per window), Glass (a faint filled control), Quiet (bare until hovered,
-/// for the dock's tools) and Caution (cancel and remove).
+/// for tools and icons) and Danger (confirms replacing or deleting). <see cref="IsDropdown"/> draws it as a field instead.
 /// </summary>
 sealed class GlassButton : GlassControl, IButtonControl
 {
@@ -118,12 +133,12 @@ sealed class GlassButton : GlassControl, IButtonControl
     public GlassButton()
     {
         SetStyle(ControlStyles.Selectable, true);
-        Font = Theme.Ui(9.5f, FontStyle.Bold);
+        Font = Theme.Ui(9.75f);
         Cursor = Cursors.Hand;
         TabStop = true;
         AccessibleRole = AccessibleRole.PushButton;
         AccessibleDefaultActionDescription = "Press";
-        Size = new Size(120, 36);
+        Size = new Size(120, 32);
     }
 
     protected override AccessibleObject CreateAccessibilityInstance() => new ButtonAccessibleObject(this);
@@ -141,6 +156,8 @@ sealed class GlassButton : GlassControl, IButtonControl
     public bool Dot { get; set; }
     /// <summary>Icon only, when there is no room for the label.</summary>
     public bool Compact { get; set; }
+    /// <summary>A smaller icon, for the close button of a toast.</summary>
+    public bool SmallIcon { get; set; }
     public DialogResult DialogResult { get; set; }
 
     /// <summary>The hover fill of a Quiet button, when it is not the usual one (red for the close button).</summary>
@@ -170,23 +187,31 @@ sealed class GlassButton : GlassControl, IButtonControl
         OnClick(EventArgs.Empty);
     }
 
+    /// <summary>A left-aligned button that opens a menu is a dropdown.</summary>
+    bool IsDropdown => AlignLeft && Chevron;
+    /// <summary>Small buttons, up to 28 high, have a slightly tighter corner.</summary>
+    int Radius => S(IsDropdown || Height <= S(28) ? 7 : 8);
+    Font LabelFont => Kind is ButtonKind.Primary or ButtonKind.Danger ? Theme.Ui(Font.SizeInPoints, FontStyle.Bold) : Font;
+    protected override bool RingsWhenFocused => !IsDropdown;
+    public override int RingRadius => Radius + S(1);
+
     bool ShowsText => Text.Length > 0 && !Compact;
     bool ShowsHint => !string.IsNullOrEmpty(KeyHint) && !Compact;
     Font HintFont => Theme.Ui(8);
-    int IconSize => S(16);
+    int IconSize => S(SmallIcon ? 12 : 16);
 
     /// <summary>The width that fits the icon, label and key hint.</summary>
     public int PreferredWidth()
     {
         var content = ContentWidth();
-        return ShowsText ? content + S(12) * 2 : Math.Max(S(36), content + S(10) * 2);
+        return ShowsText ? content + S(Kind == ButtonKind.Quiet ? 10 : 14) * 2 : Math.Max(S(32), content + S(8) * 2);
     }
 
     int ContentWidth()
     {
         var width = 0;
         if (Icon != Icon.None) width += IconSize;
-        if (ShowsText) width += (width > 0 ? S(8) : 0) + TextWidth(Text, Font);
+        if (ShowsText) width += (width > 0 ? S(8) : 0) + TextWidth(Text, LabelFont);
         if (ShowsHint) width += S(8) + TextWidth(KeyHint!, HintFont) + S(10);
         return width;
     }
@@ -197,7 +222,7 @@ sealed class GlassButton : GlassControl, IButtonControl
         PaintBase(g);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var rect = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
-        var radius = S(Kind is ButtonKind.Primary or ButtonKind.Quiet ? 10 : 8);
+        var radius = Radius;
         var text = ForeColor;
         if (progress >= 0)
         {
@@ -207,38 +232,36 @@ sealed class GlassButton : GlassControl, IButtonControl
             using (var fill = new SolidBrush(Theme.Alpha(Theme.Accent, 150)))
                 g.FillRectangle(fill, 0, 0, (float)(Width * Math.Clamp(progress, 0, 1)), Height);
             g.Restore(state);
-            PaintUtil.Stroke(g, rect, radius, Theme.ControlBorder);
+        }
+        else if (IsDropdown)
+        {
+            PaintUtil.Fill(g, rect, radius, Enabled ? Theme.DropdownFill : Theme.Alpha(Theme.DropdownFill, Theme.DropdownFill.A / 2));
+            PaintUtil.Stroke(g, rect, radius, !Enabled ? Theme.Alpha(Theme.FieldBorder, Theme.FieldBorder.A / 2)
+                : Focused ? Theme.AccentInk : hover ? Theme.BorderHover : Theme.FieldBorder);
+            if (!Enabled) text = Theme.Faint;
         }
         else if (!Enabled)
         {
-            if (Kind != ButtonKind.Quiet) PaintUtil.Stroke(g, rect, radius, Theme.Hairline);
+            if (Kind != ButtonKind.Quiet) PaintUtil.Fill(g, rect, radius, Theme.Disabled);
             text = Theme.Faint;
         }
-        else if (Kind == ButtonKind.Primary)
+        else if (Kind is ButtonKind.Primary or ButtonKind.Danger)
         {
-            var fill = pressed ? Theme.Darken(Theme.Accent, 26) : hover ? Theme.Lift(Theme.Accent, 16) : Theme.Accent;
-            PaintUtil.Fill(g, rect, radius, fill);
-            if (!pressed)
-            {
-                using var shine = new Pen(Color.FromArgb(60, 255, 255, 255));
-                g.DrawLine(shine, rect.Left + radius, rect.Top + 1, rect.Right - radius, rect.Top + 1);
-            }
-
-            text = Theme.OnAccent;
+            // Hover and press let the window through a little rather than changing the color.
+            var fill = Kind == ButtonKind.Danger ? Theme.DangerFill : Theme.Accent;
+            PaintUtil.Fill(g, rect, radius, Theme.Alpha(fill, pressed ? 194 : hover ? 230 : 255));
+            text = Kind == ButtonKind.Danger ? Color.White : Theme.OnAccent;
         }
         else if (Kind == ButtonKind.Quiet)
         {
             if (pressed) PaintUtil.Fill(g, rect, radius, HoverFill is { } down ? Theme.Darken(down, 20) : Theme.ControlPressed);
             else if (hover) PaintUtil.Fill(g, rect, radius, HoverFill ?? Theme.ControlHover);
-            if ((pressed || hover) && HoverFill is not null) text = Color.White;
+            if (pressed || hover) text = HoverFill is not null ? Color.White : ShowsText ? text : Theme.Text;
         }
         else
         {
-            var caution = Kind == ButtonKind.Caution;
-            var fill = pressed ? Theme.ControlPressed : hover ? (caution ? Theme.Alpha(Theme.Caution, 36) : Theme.ControlHover) : Theme.ControlFill;
-            PaintUtil.Fill(g, rect, radius, fill);
-            PaintUtil.Stroke(g, rect, radius, caution && (hover || pressed) ? Theme.Alpha(Theme.Caution, 115) : Theme.ControlBorder);
-            if (caution) text = Theme.Caution;
+            PaintUtil.Fill(g, rect, radius, pressed ? Theme.ControlPressed : hover ? Theme.ControlHover : Theme.ControlFill);
+            if (pressed) text = Theme.Body;
         }
 
         var right = Width - (Chevron ? S(8) + S(14) + S(4) : AlignLeft ? S(10) : S(4));
@@ -251,8 +274,8 @@ sealed class GlassButton : GlassControl, IButtonControl
 
         if (ShowsText)
         {
-            var width = Math.Min(TextWidth(Text, Font), Math.Max(0, right - x));
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(x, 0, width, Height), text, Line | TextFormatFlags.Left);
+            var width = Math.Min(TextWidth(Text, LabelFont), Math.Max(0, right - x));
+            TextRenderer.DrawText(g, Text, LabelFont, new Rectangle(x, 0, width, Height), text, Line | TextFormatFlags.Left);
             x += width + S(8);
         }
 
@@ -277,7 +300,7 @@ sealed class GlassButton : GlassControl, IButtonControl
             g.FillEllipse(dot, Width - S(11), S(4), S(7), S(7));
         }
 
-        if (Focused && ShowFocusCues) PaintUtil.FocusRing(g, ClientRectangle, radius);
+        FocusRing.Paint(g, this);
     }
 
     protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
@@ -342,7 +365,8 @@ sealed class GlassButton : GlassControl, IButtonControl
 }
 
 /// <summary>
-/// Pick one of a few cells. Left and Right move the choice, and a screen reader sees one radio button per item.
+/// Pick one of a few cells. Left and Right (Up and Down when <see cref="Vertical"/>) move the choice, and a screen reader
+/// sees one radio button, or tab, per item.
 /// Subclasses lay out the cells and paint them.
 /// </summary>
 abstract class Picker : GlassControl
@@ -361,6 +385,9 @@ abstract class Picker : GlassControl
 
     /// <summary>Raised when the user picks a cell; <see cref="SelectedIndex"/> is not changed for them.</summary>
     public event Action<int>? Picked;
+
+    /// <summary>Picks a cell as a click on it would.</summary>
+    internal void Pick(int index) => Picked?.Invoke(index);
 
     public string[] Items
     {
@@ -389,6 +416,9 @@ abstract class Picker : GlassControl
 
     protected abstract RectangleF Cell(int index);
 
+    protected virtual bool Vertical => false;
+    protected virtual AccessibleRole ItemRole => AccessibleRole.RadioButton;
+
     int HitAt(Point point)
     {
         for (var i = 0; i < items.Length; i++)
@@ -415,11 +445,14 @@ abstract class Picker : GlassControl
         if (index >= 0 && index != selected) Picked?.Invoke(index);
     }
 
-    protected override bool IsInputKey(Keys keyData) => keyData is Keys.Left or Keys.Right || base.IsInputKey(keyData);
+    protected override bool IsInputKey(Keys keyData) => keyData == Back || keyData == Forward || base.IsInputKey(keyData);
+
+    Keys Back => Vertical ? Keys.Up : Keys.Left;
+    Keys Forward => Vertical ? Keys.Down : Keys.Right;
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        var next = e.KeyCode switch { Keys.Left => selected - 1, Keys.Right => selected + 1, _ => -1 };
+        var next = e.KeyCode == Back ? selected - 1 : e.KeyCode == Forward ? selected + 1 : -1;
         if (next >= 0 && next < items.Length)
         {
             Picked?.Invoke(next);
@@ -438,7 +471,7 @@ abstract class Picker : GlassControl
 
         public PickerAccessibleObject(Picker owner) : base(owner) => this.owner = owner;
 
-        public override AccessibleRole Role => AccessibleRole.Grouping;
+        public override AccessibleRole Role => owner.AccessibleRole;
         public override string? Name => owner.AccessibleName;
 
         ItemAccessibleObject[] Children()
@@ -477,7 +510,7 @@ abstract class Picker : GlassControl
         }
 
         public override AccessibleObject Parent => parent;
-        public override AccessibleRole Role => AccessibleRole.RadioButton;
+        public override AccessibleRole Role => owner.ItemRole;
         public override string Name => index < owner.items.Length ? owner.items[index] : "";
         public override string DefaultAction => "Select";
         public override Rectangle Bounds => owner.RectangleToScreen(Rectangle.Round(owner.Cell(index)));
@@ -497,8 +530,8 @@ abstract class Picker : GlassControl
 
         public override AccessibleObject? Navigate(AccessibleNavigation direction) => direction switch
         {
-            AccessibleNavigation.Next or AccessibleNavigation.Right => parent.GetChild(index + 1),
-            AccessibleNavigation.Previous or AccessibleNavigation.Left => parent.GetChild(index - 1),
+            AccessibleNavigation.Next or AccessibleNavigation.Right or AccessibleNavigation.Down => parent.GetChild(index + 1),
+            AccessibleNavigation.Previous or AccessibleNavigation.Left or AccessibleNavigation.Up => parent.GetChild(index - 1),
             _ => base.Navigate(direction),
         };
 
@@ -522,10 +555,10 @@ abstract class Picker : GlassControl
     }
 }
 
-/// <summary>Pick one of a few words: a dark track with the chosen cell raised.</summary>
+/// <summary>Pick one of a few words: a faint track with the chosen cell raised.</summary>
 sealed class Segmented : Picker
 {
-    public Segmented() => Font = Theme.Ui(9.5f);
+    public Segmented() => Font = Theme.Ui(9.75f);
 
     protected override RectangleF Cell(int index)
     {
@@ -540,18 +573,64 @@ sealed class Segmented : Picker
         PaintBase(g);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var track = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
-        PaintUtil.Fill(g, track, S(10), Theme.Well);
-        PaintUtil.Stroke(g, track, S(10), Theme.WellBorder);
+        PaintUtil.Fill(g, track, S(8), Theme.SegmentFill);
         for (var i = 0; i < items.Length; i++)
         {
             var cell = Cell(i);
             var on = i == selected;
-            if (on) PaintUtil.Fill(g, cell, S(7), Enabled ? Theme.Selected : Theme.Hairline);
+            if (on)
+            {
+                PaintUtil.Fill(g, cell, S(6), Enabled ? Theme.Selected : Theme.Alpha(Theme.Selected, Theme.Selected.A * 45 / 100));
+                if (Enabled) PaintUtil.Stroke(g, new RectangleF(cell.X + 0.5f, cell.Y + 0.5f, cell.Width - 1, cell.Height - 1), S(6), Theme.Hairline);
+            }
+
             var color = !Enabled ? Theme.Faint : on || i == hover ? Theme.Text : Theme.Muted;
             TextRenderer.DrawText(g, items[i], on ? Theme.Ui(Font.SizeInPoints, FontStyle.Bold) : Font, Rectangle.Round(cell), color, Line | TextFormatFlags.HorizontalCenter);
         }
 
-        if (Focused && ShowFocusCues) PaintUtil.FocusRing(g, ClientRectangle, S(10));
+        FocusRing.Paint(g, this);
+    }
+}
+
+/// <summary>The sections of Preferences down its left side, as in WB Tunes: an icon and a name, with a bar beside the chosen one.</summary>
+sealed class SideTabs : Picker
+{
+    readonly string[] glyphs;
+
+    public SideTabs(params (string Name, string Glyph)[] tabs)
+    {
+        Font = Theme.Ui(9.75f);
+        items = tabs.Select(tab => tab.Name).ToArray();
+        glyphs = tabs.Select(tab => tab.Glyph).ToArray();
+        AccessibleRole = AccessibleRole.PageTabList;
+    }
+
+    protected override bool Vertical => true;
+    protected override AccessibleRole ItemRole => AccessibleRole.PageTab;
+    // The ring goes around the chosen tab, not the whole list.
+    protected override bool RingsWhenFocused => false;
+
+    /// <summary>Room around the tabs for the focus ring, in logical pixels.</summary>
+    public const int Edge = 3;
+
+    protected override RectangleF Cell(int index) => new(S(Edge), S(Edge) + index * S(34), Width - S(Edge) * 2, S(32));
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        PaintBase(g);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        for (var i = 0; i < items.Length; i++)
+        {
+            var cell = Rectangle.Round(Cell(i));
+            var on = i == selected;
+            if (on || i == hover) PaintUtil.Fill(g, cell, S(7), on ? Theme.TabSelected : Theme.TabHover);
+            if (on) PaintUtil.Fill(g, new RectangleF(cell.Left, cell.Top + (cell.Height - S(14)) / 2f, S(3), S(14)), S(3) / 2f, Theme.SelectionMark);
+            TextRenderer.DrawText(g, glyphs[i], Theme.Glyph(10.5f), new Rectangle(cell.Left + S(10), cell.Top, S(25), cell.Height), Theme.Muted, Line | TextFormatFlags.Left);
+            TextRenderer.DrawText(g, items[i], on ? Theme.Ui(Font.SizeInPoints, FontStyle.Bold) : Font,
+                new Rectangle(cell.Left + S(35), cell.Top, cell.Width - S(45), cell.Height), Theme.Text, Line | TextFormatFlags.Left);
+            if (on && Focused && ShowFocusCues) PaintUtil.Ring(g, cell, S(9), S(2));
+        }
     }
 }
 
@@ -563,13 +642,18 @@ sealed class Swatches : Picker
 {
     public Swatches()
     {
-        Font = Theme.Ui(9.5f);
+        Font = Theme.Ui(9.75f);
         items = Theme.Tints.Select(tint => tint.Name).ToArray();
     }
 
-    int Swatch => S(30);
+    /// <summary>Room at the left for the focus ring, in logical pixels.</summary>
+    public const int Edge = 4;
 
-    protected override RectangleF Cell(int index) => new(index * (Swatch + S(8)), (Height - Swatch) / 2f, Swatch, Swatch);
+    int Swatch => S(30);
+    // The ring goes around the chosen swatch, not the whole row.
+    protected override bool RingsWhenFocused => false;
+
+    protected override RectangleF Cell(int index) => new(S(Edge) + index * (Swatch + S(8)), (Height - Swatch) / 2f, Swatch, Swatch);
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -591,14 +675,14 @@ sealed class Swatches : Picker
 
             if (i == selected && Focused && ShowFocusCues)
             {
-                using var focus = new Pen(Theme.Text, 1) { DashStyle = DashStyle.Dot };
+                using var focus = new Pen(Theme.AccentInk, S(2));
                 g.DrawEllipse(focus, RectangleF.Inflate(cell, S(2), S(2)));
             }
         }
 
         var left = (int)Cell(items.Length - 1).Right + S(12);
         if (selected >= 0 && selected < items.Length)
-            TextRenderer.DrawText(g, items[selected], Font, new Rectangle(left, 0, Math.Max(1, Width - left), Height), Theme.Muted, Line | TextFormatFlags.Left);
+            TextRenderer.DrawText(g, items[selected], Font, new Rectangle(left, 0, Math.Max(1, Width - left), Height), Theme.Text, Line | TextFormatFlags.Left);
     }
 }
 
@@ -611,7 +695,7 @@ sealed class ToggleSwitch : GlassControl
     public ToggleSwitch()
     {
         SetStyle(ControlStyles.Selectable, true);
-        Font = Theme.Ui(9.5f);
+        Font = Theme.Ui(9.75f);
         Cursor = Cursors.Hand;
         TabStop = true;
         AccessibleRole = AccessibleRole.CheckButton;
@@ -644,7 +728,7 @@ sealed class ToggleSwitch : GlassControl
         var inset = (height - knob) / 2f;
         using var brush = new SolidBrush(active ? Theme.OnAccent : Enabled ? Theme.Muted : Theme.Faint);
         g.FillEllipse(brush, on ? track.Right - inset - knob : track.Left + inset, track.Top + inset, knob, knob);
-        if (Focused && ShowFocusCues) PaintUtil.FocusRing(g, Rectangle.Round(RectangleF.Inflate(track, S(3), S(3))), S(12));
+        FocusRing.Paint(g, this);
     }
 
     protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
@@ -706,7 +790,7 @@ sealed class ToggleSwitch : GlassControl
     }
 }
 
-/// <summary>A text box in a rounded well; the border takes the accent while it has focus.</summary>
+/// <summary>A text box in a rounded field; the border takes the accent while it has focus.</summary>
 sealed class DarkField : GlassControl
 {
     public TextBox Box { get; }
@@ -716,12 +800,12 @@ sealed class DarkField : GlassControl
         Box = new TextBox
         {
             BorderStyle = BorderStyle.None,
-            BackColor = Theme.Well,
+            BackColor = Theme.Field,
             ForeColor = Theme.Text,
             Font = Theme.Mono(10),
         };
-        Box.GotFocus += (_, _) => { Invalidate(); Box.SelectAll(); };
-        Box.LostFocus += (_, _) => Invalidate();
+        Box.GotFocus += (_, _) => { Box.BackColor = Theme.FieldFocused; Invalidate(); Box.SelectAll(); };
+        Box.LostFocus += (_, _) => { Box.BackColor = Theme.Field; Invalidate(); };
         Controls.Add(Box);
     }
 
@@ -729,7 +813,7 @@ sealed class DarkField : GlassControl
     {
         base.OnLayout(levent);
         var y = Math.Max(1, (ClientSize.Height - Box.PreferredHeight) / 2);
-        Box.SetBounds(S(8), y, Math.Max(10, ClientSize.Width - S(16)), Box.PreferredHeight);
+        Box.SetBounds(S(9), y, Math.Max(10, ClientSize.Width - S(18)), Box.PreferredHeight);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -738,8 +822,8 @@ sealed class DarkField : GlassControl
         PaintBase(g);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var rect = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
-        PaintUtil.Fill(g, rect, S(8), Theme.Well);
-        PaintUtil.Stroke(g, rect, S(8), Box.Focused ? Theme.AccentInk : Theme.WellBorder);
+        PaintUtil.Fill(g, rect, S(7), Box.BackColor);
+        PaintUtil.Stroke(g, rect, S(7), Box.Focused ? Theme.AccentInk : Theme.FieldBorder);
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -774,7 +858,7 @@ sealed class DropPrompt : GlassControl
     protected override void OnLayout(LayoutEventArgs levent)
     {
         base.OnLayout(levent);
-        Open.SetBounds(Math.Max(0, (ClientSize.Width - S(180)) / 2), BlockTop() + S(84), S(180), S(40));
+        Open.SetBounds(Math.Max(0, (ClientSize.Width - Open.PreferredWidth()) / 2), BlockTop() + S(84), Open.PreferredWidth(), S(32));
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -783,15 +867,16 @@ sealed class DropPrompt : GlassControl
         PaintBase(g);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         if (ClientSize.Width < 20 || ClientSize.Height < 20) return;
-        PaintUtil.Panel(g, ClientRectangle, S(16));
+        PaintUtil.Panel(g, ClientRectangle, S(12));
         var top = BlockTop();
         TextRenderer.DrawText(g, "Drop a video to trim", Theme.Ui(20, FontStyle.Bold), new Rectangle(0, top, ClientSize.Width, S(36)), Theme.Text,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         TextRenderer.DrawText(g, "mkv, mp4, mov, avi, webm, ts, m2ts, wmv", Theme.Ui(10), new Rectangle(S(8), top + S(40), ClientSize.Width - S(16), S(24)), Theme.Muted,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        FocusRing.Paint(g, this);
     }
 
-    int BlockTop() => Math.Max(S(16), (ClientSize.Height - S(140)) / 2);
+    int BlockTop() => Math.Max(S(16), (ClientSize.Height - S(132)) / 2);
 
     public static IReadOnlyList<string> SelfCheck()
     {
@@ -901,7 +986,7 @@ sealed class TopBar : GlassControl
         Maximize.SetBounds(Close.Left - S(2) - caption, y, caption, height);
         Minimize.SetBounds(Maximize.Left - S(2) - caption, y, caption, height);
         var openWidth = Open.PreferredWidth();
-        Open.SetBounds(Minimize.Left - S(14) - openWidth, y, openWidth, height);
+        Open.SetBounds(Minimize.Left - S(14) - openWidth, (ClientSize.Height - S(32)) / 2, openWidth, S(32));
 
         var menuLeft = pad + S(18) + S(4);
         Menu.SetBounds(menuLeft, y, Menu.GetPreferredSize(Size.Empty).Width, height);
@@ -927,6 +1012,7 @@ sealed class TopBar : GlassControl
         g.DrawImage(mark, S(14), (ClientSize.Height - size) / 2, size, size);
         using var line = new Pen(Theme.Hairline);
         g.DrawLine(line, 0, ClientSize.Height - 1, ClientSize.Width, ClientSize.Height - 1);
+        FocusRing.Paint(g, this);
     }
 }
 
@@ -1155,7 +1241,11 @@ sealed class SegmentEditor : GlassControl
 
     public int MeasureHeight() => S(32) * 2 + S(6);
 
-    protected override void OnPaint(PaintEventArgs e) => PaintBase(e.Graphics);
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        PaintBase(e.Graphics);
+        FocusRing.Paint(e.Graphics, this);
+    }
 
     protected override void OnLayout(LayoutEventArgs levent)
     {
@@ -1168,11 +1258,11 @@ sealed class SegmentEditor : GlassControl
     void LayoutEdge(int y, int height, GlassButton edge, DarkField time, DarkField frame, GlassButton earlier, GlassButton later)
     {
         var gap = S(6);
-        var nudge = S(30);
+        var nudge = S(32);
         later.SetBounds(ClientSize.Width - nudge, y, nudge, height);
         earlier.SetBounds(later.Left - S(4) - nudge, y, nudge, height);
         edge.SetBounds(0, y, S(52), height);
-        frame.SetBounds(earlier.Left - gap - S(74), y, S(74), height);
+        frame.SetBounds(earlier.Left - gap - S(72), y, S(72), height);
         time.SetBounds(edge.Right + gap, y, Math.Max(40, frame.Left - gap - edge.Right - gap), height);
     }
 
@@ -1183,7 +1273,7 @@ sealed class SegmentEditor : GlassControl
         return field;
     }
 
-    static GlassButton Nudge(Icon icon, string name) => new() { Icon = icon, AccessibleName = name, OnPanel = true };
+    static GlassButton Nudge(Icon icon, string name) => new() { Kind = ButtonKind.Quiet, Icon = icon, ForeColor = Theme.Muted, AccessibleName = name, OnPanel = true };
 }
 
 /// <summary>
@@ -1222,13 +1312,13 @@ sealed class ExportBar : GlassControl
     {
         OnPanel = true;
         Mode = new Segmented { Items = [ExportModeCopy.FastTitle, ExportModeCopy.ExactTitle], AccessibleName = "Export mode", OnPanel = true };
-        Quality = new Segmented { Items = Qualities.Select(ExactExportPresets.Title).ToArray(), Font = Theme.Ui(9), AccessibleName = "Quality", Visible = false, OnPanel = true };
-        AudioOutput = new GlassLabel { Text = "Stereo AAC · 192 kbps", AccessibleName = "Audio output: stereo AAC, 192 kbps", Font = Theme.Ui(9.5f), OnPanel = true };
-        OutputSize = new GlassButton { AlignLeft = true, Chevron = true, Font = Theme.Ui(9.5f), AccessibleName = "Output size", Visible = false, OnPanel = true };
-        Subtitles = new GlassButton { AlignLeft = true, Chevron = true, Font = Theme.Ui(9.5f), AccessibleName = "Burn in subtitles", Visible = false, OnPanel = true };
-        Format = new GlassButton { AlignLeft = true, Chevron = true, Font = Theme.Ui(9.5f), AccessibleName = "Output format", OnPanel = true };
+        Quality = new Segmented { Items = Qualities.Select(ExactExportPresets.Title).ToArray(), AccessibleName = "Quality", Visible = false, OnPanel = true };
+        AudioOutput = new GlassLabel { Text = "Stereo AAC · 192 kbps", AccessibleName = "Audio output: stereo AAC, 192 kbps", OnPanel = true };
+        OutputSize = new GlassButton { AlignLeft = true, Chevron = true, AccessibleName = "Output size", Visible = false, OnPanel = true };
+        Subtitles = new GlassButton { AlignLeft = true, Chevron = true, AccessibleName = "Burn in subtitles", Visible = false, OnPanel = true };
+        Format = new GlassButton { AlignLeft = true, Chevron = true, AccessibleName = "Output format", OnPanel = true };
         Export = new GlassButton { Text = "Export…", Kind = ButtonKind.Primary, AccessibleName = "Export", Enabled = false, OnPanel = true };
-        Cancel = new GlassButton { Text = "Cancel", Kind = ButtonKind.Caution, AccessibleName = "Cancel export", Enabled = false, Visible = false, OnPanel = true };
+        Cancel = new GlassButton { Text = "Cancel", AccessibleName = "Cancel export", Enabled = false, Visible = false, OnPanel = true };
         Explanation = new GlassLabel { ForeColor = Theme.Muted, Font = Theme.Ui(9), Wrap = true, OnPanel = true };
         Controls.AddRange([Mode, Quality, OutputSize, AudioOutput, Subtitles, Format, Explanation, Export, Cancel]);
 
@@ -1300,13 +1390,14 @@ sealed class ExportBar : GlassControl
     }
 
     const int RowHeight = 32;
+    const int RowGap = 6;
 
     public int MeasureHeight(int width)
     {
-        var height = S(36) + S(8);
+        var height = S(RowHeight) + S(8);
         var optionRows = 2 + (exactMode ? 2 + (HasSubtitles ? 1 : 0) : 0);
-        height += optionRows * S(RowHeight) + (optionRows - 1) * S(4);
-        height += S(10) + Explanation.MeasureHeight(width) + S(12) + S(40);
+        height += optionRows * S(RowHeight) + (optionRows - 1) * S(RowGap);
+        height += S(10) + Explanation.MeasureHeight(width) + S(12) + S(RowHeight);
         return height;
     }
 
@@ -1431,7 +1522,8 @@ sealed class ExportBar : GlassControl
     {
         PaintBase(e.Graphics);
         foreach (var (label, row) in rows)
-            TextRenderer.DrawText(e.Graphics, label, Theme.Ui(9.5f), new Rectangle(0, row.Top, S(70), row.Height), Theme.Muted, Line | TextFormatFlags.Left);
+            TextRenderer.DrawText(e.Graphics, label, Theme.Ui(9.75f), new Rectangle(0, row.Top, S(70), row.Height), Theme.Muted, Line | TextFormatFlags.Left);
+        FocusRing.Paint(e.Graphics, this);
     }
 
     protected override void OnLayout(LayoutEventArgs levent)
@@ -1440,32 +1532,32 @@ sealed class ExportBar : GlassControl
         var width = ClientSize.Width;
         var labelWidth = S(74);
         var y = 0;
-        Mode.SetBounds(0, y, width, S(36));
-        y += S(36) + S(8);
+        Mode.SetBounds(0, y, width, S(RowHeight));
+        y += S(RowHeight) + S(8);
         rows.Clear();
 
-        void Row(string label, Control control, int inset = 0)
+        void Row(string label, Control control)
         {
             var row = new Rectangle(0, y, width, S(RowHeight));
             rows.Add((label, row));
-            control.SetBounds(labelWidth, y + inset, width - labelWidth, S(RowHeight) - inset * 2);
-            y += S(RowHeight) + S(4);
+            control.SetBounds(labelWidth, y, width - labelWidth, S(RowHeight));
+            y += S(RowHeight) + S(RowGap);
         }
 
         if (exactMode)
         {
-            Row("Quality", Quality, S(1));
-            Row("Size", OutputSize, S(1));
-            if (HasSubtitles) Row("Subtitles", Subtitles, S(1));
+            Row("Quality", Quality);
+            Row("Size", OutputSize);
+            if (HasSubtitles) Row("Subtitles", Subtitles);
         }
 
         Row("Audio", AudioOutput);
-        Row("Format", Format, S(1));
-        y += S(10) - S(4);
+        Row("Format", Format);
+        y += S(10) - S(RowGap);
         var explanation = Explanation.MeasureHeight(width);
         Explanation.SetBounds(0, y, width, explanation);
         y += explanation + S(12);
-        var buttonHeight = S(40);
+        var buttonHeight = S(RowHeight);
         if (Cancel.Visible)
         {
             var cancelWidth = S(92);
@@ -1557,8 +1649,8 @@ sealed class SidePanel : GlassControl
         var title = S(compact ? 18 : 22);
         var gap = S(compact ? 6 : 12);
         var headerGap = S(compact ? 5 : 8);
-        var resetWidth = Reset.PreferredWidth() - S(8);
-        Reset.SetBounds(ClientSize.Width - pad - resetWidth + S(6), pad - S(2), resetWidth, S(26));
+        var resetWidth = Reset.PreferredWidth();
+        Reset.SetBounds(ClientSize.Width - pad - resetWidth + S(6), pad - S(3), resetWidth, S(28));
         segmentsHeader = new Rectangle(pad, pad, Math.Max(10, Reset.Left - S(6) - pad), title);
 
         // The export block and the editor keep their natural heights; the list takes what is left.
@@ -1580,13 +1672,14 @@ sealed class SidePanel : GlassControl
         var g = e.Graphics;
         Backdrop.Paint(g, this);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        PaintUtil.Panel(g, ClientRectangle, S(14));
+        PaintUtil.Panel(g, ClientRectangle, S(12));
         Header(g, segmentsHeader, "Segments", segmentsDetail);
         Header(g, editorHeader, editorTitle, editorDetail);
         Header(g, exportHeader, "Export", "");
         using var line = new Pen(Theme.Hairline);
         g.DrawLine(line, Pad, firstDivider, ClientSize.Width - Pad, firstDivider);
         g.DrawLine(line, Pad, secondDivider, ClientSize.Width - Pad, secondDivider);
+        FocusRing.Paint(g, this);
     }
 
     void Header(Graphics g, Rectangle rect, string title, string detail)
@@ -1642,6 +1735,7 @@ sealed class TransportBar : GlassControl
     {
         Icon = icon,
         Kind = ButtonKind.Quiet,
+        ForeColor = Theme.Muted,
         AccessibleName = name,
         TabStop = false,
         OnPanel = true,
@@ -1659,14 +1753,14 @@ sealed class TransportBar : GlassControl
         base.OnLayout(levent);
         var pad = S(8);
         var gap = S(4);
-        var height = S(36);
+        var height = S(32);
         var y = (ClientSize.Height - height) / 2;
-        Previous.SetBounds(pad, y, S(36), height);
+        Previous.SetBounds(pad, y, S(32), height);
         Play.SetBounds(Previous.Right + gap, y, S(42), height);
-        Next.SetBounds(Play.Right + gap, y, S(36), height);
+        Next.SetBounds(Play.Right + gap, y, S(32), height);
 
         var right = ClientSize.Width - pad;
-        var fitWidth = Fit.PreferredWidth() - S(4);
+        var fitWidth = Fit.PreferredWidth();
         Fit.SetBounds(right - fitWidth, y, fitWidth, height);
         ZoomIn.SetBounds(Fit.Left - S(32), y, S(32), height);
         ZoomLabel.SetBounds(ZoomIn.Left - S(40), y, S(40), height);
@@ -1694,7 +1788,7 @@ sealed class TransportBar : GlassControl
         var g = e.Graphics;
         Backdrop.Paint(g, this);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        PaintUtil.Panel(g, ClientRectangle, S(14));
+        PaintUtil.Panel(g, ClientRectangle, S(12));
         using var line = new Pen(Theme.ControlBorder);
         g.DrawLine(line, dividerX, (ClientSize.Height - S(22)) / 2, dividerX, (ClientSize.Height + S(22)) / 2);
     }
@@ -1815,7 +1909,7 @@ static class Menus
             var bounds = new Rectangle(Point.Empty, e.Item.Size);
             bounds.Inflate(0, -2);
             using var path = PaintUtil.Rounded(bounds, 6);
-            using var fill = new SolidBrush(e.Item.Pressed ? Theme.ControlPressed : Theme.ControlHover);
+            using var fill = new SolidBrush(e.Item.Pressed ? Theme.MenuBarPressed : Theme.ControlHover);
             g.FillPath(fill, path);
         }
 
@@ -1833,9 +1927,17 @@ static class Menus
         }
     }
 
-    /// <summary>Opens the menu under <paramref name="anchor"/> and frees it once it closes.</summary>
+    /// <summary>Opens a dropdown's list under <paramref name="anchor"/>, at least as wide, and frees it once it closes.</summary>
     public static void ShowBelow(ContextMenuStrip menu, Control anchor, bool alignRight = false)
     {
+        menu.MinimumSize = new Size(anchor.Width, 0);
+        foreach (var item in menu.Items.OfType<ToolStripMenuItem>())
+        {
+            item.Padding = new Padding(0, anchor.LogicalToDeviceUnits(5), 0, anchor.LogicalToDeviceUnits(5));
+            if (item.Checked) item.Font = Theme.Ui(menu.Font.SizeInPoints, FontStyle.Bold);
+        }
+
+        menu.HandleCreated += (_, _) => WindowChrome.Round(menu.Handle, Theme.MenuBorder);
         menu.Closed += (_, _) => { if (anchor.IsHandleCreated) anchor.BeginInvoke(menu.Dispose); };
         if (alignRight)
             menu.Show(anchor, new Point(anchor.Width, anchor.Height + 2), ToolStripDropDownDirection.BelowLeft);
@@ -1866,193 +1968,5 @@ static class Menus
         public override Color ImageMarginGradientEnd => Theme.Menu;
         public override Color SeparatorDark => Theme.MenuBorder;
         public override Color SeparatorLight => Theme.Menu;
-    }
-}
-
-/// <summary>Every keyboard and mouse shortcut on one sheet, opened from the Help menu or with F1.</summary>
-sealed class ShortcutsDialog : Form
-{
-    static readonly (string Keys, string Does)[] Rows =
-    [
-        ("Space", "Play or pause the edit"),
-        (",  and  .", "Previous and next cut"),
-        ("←  and  →", "Step one frame (Shift: one second)"),
-        ("Home  and  End", "Jump to the segment's in and out"),
-        ("I  and  O", "Set in and out at the playhead"),
-        ("[  and  ]", "Nudge the nearest edge one frame"),
-        ("S", "Split the segment at the playhead"),
-        ("N", "Start a new segment at the playhead"),
-        ("Delete", "Remove the selected segment"),
-        ("Ctrl+click, Shift+click", "Pick several segments to export"),
-        ("Ctrl+A,  Esc", "Pick all segments, clear the pick"),
-        ("+,  −,  0", "Zoom in, zoom out, fit"),
-        ("Ctrl+wheel", "Zoom the timeline at the pointer"),
-        ("Shift+click, Alt+click", "Set in or out on the timeline"),
-        ("Ctrl+Z,  Ctrl+Y", "Undo and redo a change to the segments"),
-        ("Ctrl+N", "New: close the video and start over"),
-        ("Ctrl+O,  Ctrl+Shift+O", "Open a video, open a project"),
-        ("Ctrl+S,  Ctrl+Shift+S", "Save the project, save it as"),
-        ("Ctrl+E", "Export"),
-        ("Ctrl+,", "Settings: theme and accent color"),
-        ("F1", "Show this sheet"),
-    ];
-
-    public ShortcutsDialog()
-    {
-        Text = "Keyboard shortcuts";
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
-        ShowInTaskbar = false;
-        StartPosition = FormStartPosition.CenterParent;
-        AutoScaleMode = AutoScaleMode.None;
-        BackColor = Theme.Base;
-        ForeColor = Theme.Text;
-        KeyPreview = true;
-        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
-    }
-
-    int S(int logical) => LogicalToDeviceUnits(logical);
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        WindowChrome.Colors(this);
-        ClientSize = new Size(S(520), S(24) * 2 + Rows.Length * S(30));
-    }
-
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        base.OnKeyDown(e);
-        if (e.KeyCode is Keys.Escape or Keys.Enter or Keys.F1) Close();
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        var g = e.Graphics;
-        g.Clear(Theme.Base);
-        using var line = new Pen(Theme.Hairline);
-        var y = S(24);
-        foreach (var (keys, does) in Rows)
-        {
-            var flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Left;
-            TextRenderer.DrawText(g, keys, Theme.Ui(9.5f, FontStyle.Bold), new Rectangle(S(28), y, S(190), S(30)), Theme.Text, flags);
-            TextRenderer.DrawText(g, does, Theme.Ui(9.5f), new Rectangle(S(226), y, ClientSize.Width - S(254), S(30)), Theme.Muted, flags);
-            y += S(30);
-            if (y < ClientSize.Height - S(24)) g.DrawLine(line, S(28), y, ClientSize.Width - S(28), y);
-        }
-    }
-}
-
-/// <summary>
-/// Settings: the light or dark theme and the accent color, as in WB Tunes. Each choice shows across the app at once;
-/// OK keeps it and Cancel puts the saved look back.
-/// </summary>
-sealed class SettingsDialog : Form
-{
-    readonly AppSettings settings;
-    readonly Segmented theme = new() { Items = ["Light", "Dark"], AccessibleName = "Theme" };
-    readonly Swatches accent = new() { AccessibleName = "Accent color" };
-    readonly GlassButton ok = new() { Text = "OK", Kind = ButtonKind.Primary, AccessibleName = "OK" };
-    readonly GlassButton cancel = new() { Text = "Cancel", AccessibleName = "Cancel" };
-    readonly bool savedDark;
-    readonly string savedAccent;
-    bool dark;
-    string accentName;
-
-    public SettingsDialog(AppSettings settings)
-    {
-        this.settings = settings;
-        Text = "Settings";
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
-        ShowInTaskbar = false;
-        StartPosition = FormStartPosition.CenterParent;
-        AutoScaleMode = AutoScaleMode.None;
-        BackColor = Theme.Base;
-        ForeColor = Theme.Text;
-        Font = Theme.Ui(9.5f);
-        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
-        savedDark = dark = settings.DarkTheme;
-        savedAccent = accentName = Theme.FindTint(settings.Accent).Name;
-        theme.Picked += index =>
-        {
-            dark = index == 1;
-            Preview();
-        };
-        accent.Picked += index =>
-        {
-            accentName = Theme.Tints[index].Name;
-            Preview();
-        };
-        ok.Click += (_, _) =>
-        {
-            settings.DarkTheme = dark;
-            settings.Accent = accentName;
-            DialogResult = DialogResult.OK;
-        };
-        cancel.Click += (_, _) => DialogResult = DialogResult.Cancel;
-        AcceptButton = ok;
-        CancelButton = cancel;
-        Controls.AddRange([theme, accent, cancel, ok]);
-        Theme.Changed += OnThemeChanged;
-        ShowChoices();
-    }
-
-    int S(int logical) => LogicalToDeviceUnits(logical);
-    int LabelWidth => S(96);
-    Rectangle ThemeRow => new(S(24), S(24), ClientSize.Width - S(48), S(36));
-    Rectangle AccentRow => new(S(24), ThemeRow.Bottom + S(16), ClientSize.Width - S(48), S(36));
-    Rectangle Hint => new(S(24) + LabelWidth, AccentRow.Bottom + S(10), ClientSize.Width - S(48) - LabelWidth, S(20));
-
-    void Preview()
-    {
-        Theme.Apply(dark, accentName);
-        ShowChoices();
-    }
-
-    void ShowChoices()
-    {
-        theme.SelectedIndex = dark ? 1 : 0;
-        accent.SelectedIndex = Array.FindIndex(Theme.Tints, tint => tint.Name == accentName);
-    }
-
-    void OnThemeChanged()
-    {
-        if (IsDisposed) return;
-        Theme.Recolor(this);
-        if (IsHandleCreated) WindowChrome.Colors(this);
-        Invalidate(true);
-    }
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        WindowChrome.Colors(this);
-        ClientSize = new Size(S(500), S(24) + S(36) + S(16) + S(36) + S(10) + S(20) + S(24) + S(36) + S(20));
-        theme.SetBounds(ThemeRow.Left + LabelWidth, ThemeRow.Top, S(180), ThemeRow.Height);
-        accent.SetBounds(AccentRow.Left + LabelWidth, AccentRow.Top, AccentRow.Width - LabelWidth, AccentRow.Height);
-        var buttonTop = ClientSize.Height - S(20) - S(36);
-        ok.SetBounds(ClientSize.Width - S(24) - S(96), buttonTop, S(96), S(36));
-        cancel.SetBounds(ok.Left - S(8) - S(96), buttonTop, S(96), S(36));
-    }
-
-    protected override void OnFormClosed(FormClosedEventArgs e)
-    {
-        Theme.Changed -= OnThemeChanged;
-        if (DialogResult != DialogResult.OK) Theme.Apply(savedDark, savedAccent);
-        base.OnFormClosed(e);
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        var g = e.Graphics;
-        // The same tinted backdrop as the main window, so the controls' patches of it match the dialog around them.
-        Backdrop.Paint(g, this);
-        var flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Left;
-        TextRenderer.DrawText(g, "Theme", Theme.Ui(9.5f), ThemeRow with { Width = LabelWidth }, Theme.Muted, flags);
-        TextRenderer.DrawText(g, "Accent", Theme.Ui(9.5f), AccentRow with { Width = LabelWidth }, Theme.Muted, flags);
-        TextRenderer.DrawText(g, "Changes show right away; Cancel puts back the saved look.", Theme.Ui(9), Hint, Theme.Faint, flags | TextFormatFlags.EndEllipsis);
     }
 }

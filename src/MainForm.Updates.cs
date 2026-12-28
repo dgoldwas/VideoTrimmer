@@ -110,7 +110,7 @@ public sealed partial class MainForm
         var reopen = input is null ? "" : " with this video";
         if (MessageBox.Show(this,
                 $"VideoTrimmer {update.Version} is available. You have {UpdateService.CurrentVersion}.\n\nDownload it{size} and install it now? VideoTrimmer will close, Windows will ask for permission to install, and VideoTrimmer will open again{reopen} when the update is done. Your segments are not kept.",
-                "Update VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
+                "Update VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Information, "Update") != DialogResult.OK) return;
 
         updateBusy = true;
         try

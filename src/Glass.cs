@@ -381,6 +381,9 @@ static class WindowChrome
     static extern bool IsZoomed(IntPtr hwnd);
 
     [DllImport("user32.dll")]
+    static extern bool IsIconic(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
     static extern bool TrackMouseEvent(ref TrackMouse track);
 
     [DllImport("user32.dll")]
@@ -394,6 +397,8 @@ static class WindowChrome
 
     /// <summary>True while the window is maximized, read from Windows (the form's own state can lag inside a size message).</summary>
     public static bool Maximized(Form form) => form.IsHandleCreated && IsZoomed(form.Handle);
+
+    public static bool Minimized(Form form) => form.IsHandleCreated && IsIconic(form.Handle);
 
     /// <summary>The width of the sizing frame, padding included: what a maximized window hangs past the screen's edge.</summary>
     public static int FrameThickness(Form form)

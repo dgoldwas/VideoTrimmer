@@ -5,6 +5,8 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Before the self-test too: it opens real windows, which should see the screen at its true scale.
+        ApplicationConfiguration.Initialize();
         if (args is ["--check"])
         {
             var errors = TimeMath.SelfCheck()
@@ -20,6 +22,7 @@ internal static class Program
                 .Concat(UpdateService.SelfCheck())
                 .Concat(Theme.SelfCheck())
                 .Concat(AppSettings.SelfCheck())
+                .Concat(WindowPlaces.SelfCheck())
                 .Concat(Menus.SelfCheck())
                 .Concat(MessageBox.SelfCheck())
                 .Concat(PreferencesDialog.SelfCheck())
@@ -41,7 +44,6 @@ internal static class Program
             Environment.Exit(runner.Ffmpeg is null || runner.Ffprobe is null ? 1 : 0);
         }
 
-        ApplicationConfiguration.Initialize();
         if (args is ["--render", var folder])
             Environment.Exit(MainForm.Render(Path.GetFullPath(folder)));
         if (args is ["--render-project", var project, var projectFolder])
@@ -50,6 +52,6 @@ internal static class Program
         var startup = args.Length > 0 && File.Exists(args[0]) ? args[0] : null;
         var settings = AppSettings.Load();
         Theme.Apply(settings.DarkTheme, settings.Accent);
-        Application.Run(new MainForm(startup, settings: settings));
+        Application.Run(new MainForm(startup, settings: settings, places: new WindowPlaces(WindowPlaces.DefaultPath)));
     }
 }

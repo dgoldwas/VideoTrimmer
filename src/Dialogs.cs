@@ -163,9 +163,11 @@ static class MessageBox
 {
     public static DialogResult Show(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon) => Show(null, text, caption, buttons, icon);
 
-    public static DialogResult Show(IWin32Window? owner, string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon)
+    /// <param name="action">What the main button does, as its label ("Replace"), for any question.</param>
+    /// <param name="decline">The label of the No button.</param>
+    public static DialogResult Show(IWin32Window? owner, string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon, string? action = null, string? decline = null)
     {
-        using var card = Create(text, caption, buttons, icon);
+        using var card = Create(text, caption, buttons, icon, action, decline);
         if (owner is null)
         {
             card.StartPosition = FormStartPosition.CenterScreen;
@@ -176,7 +178,7 @@ static class MessageBox
     }
 
     /// <summary>The card for a message: the usual buttons in the order Cancel, No, then OK or Yes. Agreeing to a warning is red.</summary>
-    internal static GlassCard Create(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon)
+    internal static GlassCard Create(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon, string? action = null, string? decline = null)
     {
         var (title, body) = Split(text, caption);
         var card = new GlassCard(title);
@@ -193,8 +195,10 @@ static class MessageBox
         };
         var main = choices.Length > 1 && icon == MessageBoxIcon.Warning ? ButtonKind.Danger : ButtonKind.Primary;
         for (var i = 0; i < choices.Length; i++)
-            card.AddButton(choices[i].ToString(), choices[i], i == choices.Length - 1 ? main : ButtonKind.Glass, cancels: i == 0);
+            card.AddButton(Label(i), choices[i], i == choices.Length - 1 ? main : ButtonKind.Glass, cancels: i == 0);
         return card;
+
+        string Label(int i) => (i == choices.Length - 1 ? action : choices[i] == DialogResult.No ? decline : null) ?? choices[i].ToString();
     }
 
     /// <summary>The card's bold line: the first paragraph when the message has several, else the caption, else a short message itself.</summary>
@@ -222,6 +226,9 @@ static class MessageBox
         Expect(MessageBoxButtons.OKCancel, MessageBoxIcon.Question, "Cancel,OK", ButtonKind.Primary);
         Expect(MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, "Cancel,OK", ButtonKind.Danger);
         Expect(MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, "Cancel,No,Yes", ButtonKind.Primary);
+        using var named = Create("Save?", "VideoTrimmer", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, "Save", "Don't save");
+        if (string.Join(",", named.Buttons.Select(button => $"{button.Text}={button.DialogResult}")) != "Cancel=Cancel,Don't save=No,Save=Yes")
+            errors.Add("a dialog's buttons can name what they do and still give the usual results");
         return errors;
     }
 }
@@ -254,13 +261,23 @@ sealed class ShortcutsDialog : GlassCard
         ("F1", "Show this sheet"),
     ];
 
-    public ShortcutsDialog() : base("Keyboard shortcuts")
+    readonly WindowMemory memory;
+
+    public ShortcutsDialog(WindowPlaces? places = null) : base("Keyboard shortcuts")
     {
+        // Its size comes from what is on it, so only the position is remembered.
+        memory = new WindowMemory(this, "Shortcuts", places, resizable: false);
         Add(new Sheet());
         AddButton("OK", DialogResult.OK, ButtonKind.Primary, cancels: true);
     }
 
     protected override int CardWidth => 520;
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        memory.Restore();
+    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -302,6 +319,7 @@ sealed class ShortcutsDialog : GlassCard
 sealed class PreferencesDialog : Form, ISurface
 {
     readonly AppSettings settings;
+    readonly WindowMemory memory;
     readonly GlassLabel heading = new() { Text = "Preferences", Font = Theme.Ui(13.5f, FontStyle.Bold) };
     readonly SideTabs tabs = new(("Appearance", "\uE790")) { AccessibleName = "Sections" };
     /// <summary>One page for each tab, in the same order.</summary>
@@ -314,9 +332,11 @@ sealed class PreferencesDialog : Form, ISurface
     bool dark;
     string accentName;
 
-    public PreferencesDialog(AppSettings settings)
+    /// <param name="places">Where to remember the window's place, whether it closes with OK or Cancel.</param>
+    public PreferencesDialog(AppSettings settings, WindowPlaces? places = null)
     {
         this.settings = settings;
+        memory = new WindowMemory(this, "Preferences", places);
         Text = "Preferences";
         using (var stream = typeof(PreferencesDialog).Assembly.GetManifestResourceStream("VideoTrimmer.ico")!)
             Icon = new System.Drawing.Icon(stream);
@@ -398,6 +418,7 @@ sealed class PreferencesDialog : Form, ISurface
         WindowChrome.Colors(this);
         MinimumSize = new Size(S(720), S(400));
         Size = new Size(S(760), S(460));
+        memory.Restore();
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)

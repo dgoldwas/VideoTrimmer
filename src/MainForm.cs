@@ -17,6 +17,8 @@ public sealed partial class MainForm : Form
     readonly GlassToolTip tips = new();
     readonly string? startupPath;
     readonly AppSettings settings;
+    readonly WindowPlaces? places;
+    readonly WindowMemory memory;
 
     readonly TopBar topBar = new();
     readonly WorkStatus workStatus = new();
@@ -79,8 +81,11 @@ public sealed partial class MainForm : Form
 
     /// <param name="checkForUpdates">Off for <c>--render</c>, which must not take the last update's result or go online.</param>
     /// <param name="settings">The saved settings, already applied to <see cref="Theme"/>.</param>
-    internal MainForm(string? startupPath, bool checkForUpdates = true, AppSettings? settings = null)
+    /// <param name="places">Where windows' places are remembered; null remembers none.</param>
+    internal MainForm(string? startupPath, bool checkForUpdates = true, AppSettings? settings = null, WindowPlaces? places = null)
     {
+        this.places = places;
+        memory = new WindowMemory(this, "Main", places);
         this.startupPath = startupPath;
         this.settings = settings ?? new AppSettings();
         Theme.Changed += OnThemeChanged;
@@ -219,7 +224,14 @@ public sealed partial class MainForm : Form
         WindowChrome.Merge(this);
         MinimumSize = new Size(S(980), S(700));
         Size = new Size(S(1320), S(860));
-        CenterToScreen();
+        if (!memory.Restore())
+        {
+            // On a small screen the usual size would run past the edges.
+            var work = Screen.FromPoint(MousePosition).WorkingArea;
+            Size = new Size(Math.Min(Width, work.Width), Math.Min(Height, work.Height));
+            CenterToScreen();
+        }
+
         LayoutChrome();
     }
 
@@ -276,6 +288,7 @@ public sealed partial class MainForm : Form
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
         base.OnDpiChanged(e);
+        MinimumSize = new Size(S(980), S(700));
         LayoutChrome();
         QueueFilmstrip();
     }
@@ -1164,7 +1177,7 @@ public sealed partial class MainForm : Form
         // The dialog asked about the name as typed, not the one with the extension fixed.
         if (!separate && output != dialog.FileName && File.Exists(output) && MessageBox.Show(this,
                 $"{Path.GetFileName(output)} already exists.\n\nReplace it?",
-                "VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+                "VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, "Replace") != DialogResult.OK) return;
         var remux = Remux.For(input, output, subtitles);
         var outputs = separate ? ExportService.SeparateOutputs(output, segments.Count) : [output];
         if (outputs.Any(path => string.Equals(Path.GetFullPath(path), Path.GetFullPath(input), StringComparison.OrdinalIgnoreCase)))
@@ -1176,7 +1189,7 @@ public sealed partial class MainForm : Form
         var existing = separate ? outputs.Where(File.Exists).ToList() : [];
         if (existing.Count > 0 && MessageBox.Show(this,
                 $"{existing.Count} of these files already exist and will be replaced, starting with {Path.GetFileName(existing[0])}.\n\nReplace them?",
-                "VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+                "VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, "Replace") != DialogResult.OK) return;
 
         ReplaceCts(ref exportCts);
         var token = exportCts.Token;
@@ -1363,7 +1376,7 @@ public sealed partial class MainForm : Form
     {
         if (!timeline.HasMedia || exporting) return;
         if (timeline.AllSegments.Count > 1 && MessageBox.Show(this, "Remove every segment and keep the whole video?", "VideoTrimmer",
-                MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+                MessageBoxButtons.OKCancel, MessageBoxIcon.Question, "Remove") != DialogResult.OK) return;
         StopPlayback();
         timeline.ResetSegments();
         WriteBoxes();
@@ -1549,13 +1562,13 @@ public sealed partial class MainForm : Form
 
     void ShowShortcuts()
     {
-        using var dialog = new ShortcutsDialog();
+        using var dialog = new ShortcutsDialog(places);
         dialog.ShowDialog(this);
     }
 
     void ShowPreferences()
     {
-        using var dialog = new PreferencesDialog(settings);
+        using var dialog = new PreferencesDialog(settings, places);
         if (dialog.ShowDialog(this) == DialogResult.OK && !settings.Save())
             SetStatus("The preferences couldn't be saved, so they last only until VideoTrimmer closes.", StatusKind.Error);
     }

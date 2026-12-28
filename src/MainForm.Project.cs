@@ -180,7 +180,7 @@ public sealed partial class MainForm
         var question = projectPath is null
             ? $"Save the segments of {Path.GetFileName(input)} as a project?"
             : $"Save the changes to {Path.GetFileNameWithoutExtension(projectPath)}?";
-        return MessageBox.Show(this, question, "VideoTrimmer", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question) switch
+        return MessageBox.Show(this, question, "VideoTrimmer", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, "Save", "Don't save") switch
         {
             DialogResult.Yes => SaveProject(saveAs: false),
             DialogResult.No => true,

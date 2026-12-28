@@ -118,6 +118,7 @@ Works with MKV, MP4, MOV, AVI, WebM, TS, M2TS, WMV and more. Requires 64-bit Win
 - When the source has subtitle tracks, Exact mode can burn one into the picture. Text subtitles (SRT, ASS, mov_text, WebVTT) are drawn with libass, using any fonts the file carries; picture subtitles (Blu-ray PGS, DVD, DVB) are overlaid. The burned file leaves out the subtitle streams so they do not show twice.
 - Keep mapped audio tracks and supported subtitles in Fast video copy; audio tracks are downmixed individually to stereo AAC. Data tracks are omitted.
 - **Preferences** (**Edit** menu or `Ctrl+,`): a light or dark theme and one of seven accent colors, the same set as WB Tunes. Choices show at once; **OK** keeps them and **Cancel** puts the saved look back. They are kept in `%LOCALAPPDATA%\VideoTrimmer\settings.json`.
+- **Windows come back where you left them:** the main window and Preferences remember their position, size and whether they were maximized, and the shortcuts sheet remembers its position, in `windows.json` beside the settings. If a monitor is gone or has changed, the window is moved and shrunk to fit one that is there.
 - Installs to `C:\Program Files\WarmButter\VideoTrimmer` and updates itself from this repository's GitHub releases.
 
 ## Controls
@@ -206,6 +207,7 @@ The audio waveform under the filmstrip is turned off for now (`WaveformEnabled` 
 - `src\`: all application source.
   - `Program.cs`, `MainForm.cs`: application entry and main window.
   - `Theme.cs`, `Glass.cs`, `UiControls.cs`, `TimelineControl.cs`: colors and fonts, the frame-tinted backdrop and glass painting, custom controls, and the filmstrip timeline.
+  - `WindowPlaces.cs`: remembers where each window was and fits it to the monitors there are.
   - `Dialogs.cs`, `Toast.cs`: glass dialogs, Preferences and the shortcuts sheet; notifications and tooltips.
   - `ExportModeCopy.cs`, `ExactExportOptions.cs`, `OutputFormat.cs`: export-mode copy, presets, and output containers.
   - `TimeMath.cs`, `FfmpegRunner.cs`, `MediaProbe.cs`, `StillCapture.cs`, `FilmstripService.cs`, `ExportService.cs`: frame math, FFmpeg helpers, probe, stills, filmstrip, and export plans.

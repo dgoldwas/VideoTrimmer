@@ -1617,7 +1617,7 @@ sealed class SidePanel : GlassControl
         panel.Export.SetSource(".mkv", new MediaInfo(1000, 24, 24000, true, 16 / 9d,
             [new SubtitleTrack(0, "subrip", "eng", null), new SubtitleTrack(1, "subrip", "fre", null)], "hevc", ["truehd"], new VideoColor("smpte2084", "bt2020", "bt2020nc")));
         panel.Export.SetSegmentCount(2);
-        panel.SetBounds(0, 0, 352, 584);
+        panel.SetBounds(0, 0, panel.S(352), panel.S(584));
         panel.PerformLayout();
         return panel.ContentFits ? [] : ["the HDR export options must not overlap the segment editor at the minimum window size"];
     }

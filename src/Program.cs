@@ -5,6 +5,9 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // The self-test and the pictures open real windows, so they run on a desktop nobody sees. A normal start doesn't come here.
+        if (args is ["--check" or "--render" or "--render-project", ..] && HiddenDesktop.Rerun() is { } code) Environment.Exit(code);
+
         // Before the self-test too: it opens real windows, which should see the screen at its true scale.
         ApplicationConfiguration.Initialize();
         if (args is ["--check", .. var parts])

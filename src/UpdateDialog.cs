@@ -59,9 +59,10 @@ sealed record UpdateNotice(string Title, string Heading, string Body, string Dis
 
     public static UpdateNotice Ready(string version, bool hasVideo, bool exporting)
     {
-        var body = $"VideoTrimmer will close, install {version} and reopen. Windows will ask for permission to install.";
+        var body = $"VideoTrimmer will close, install {version} and reopen.";
         if (hasVideo) body += "\n\nThe video opens again, but segments you haven't saved in a project are not kept.";
         if (exporting) body += "\n\nWait for the export to finish first, or cancel it. VideoTrimmer will ask again then.";
+        body += (hasVideo || exporting ? "\n\n" : " ") + "Windows will ask for permission.";
         return new(ReadyTitle, "The update is ready", body, "Later", exporting ? null : "Install now") { FocusDismiss = true };
     }
 

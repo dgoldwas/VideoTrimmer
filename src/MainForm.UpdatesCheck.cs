@@ -340,17 +340,18 @@ public sealed partial class MainForm
         window = await WindowAsync();
         download.SetResult("setup.exe");
         await Task.Delay(100);
-        const string ready = "Update ready / The update is ready / VideoTrimmer will close, install " + NewVersion + " and reopen. Windows will ask for permission to install. / Later, Install now*";
+        const string ready = "Update ready / The update is ready / VideoTrimmer will close, install " + NewVersion + " and reopen. Windows will ask for permission. / Later, Install now*";
         expect(downloads == 2 && window?.Visible == true && Describe(window) == ready && OpenWindows().Length == 1, $"a finished download shows \"{Describe(window)}\"");
         expect(!AnswersElsewhere, "a finished download clears the status line");
-        // The question can appear while the person is typing, so Enter alone must not close the app.
+        // The question can appear while the person is typing, so Enter or Space alone must not close the app.
+        expect((window?.ActiveControl as GlassButton)?.Text == "Later", "the keyboard starts on Later when the question opens by itself");
         PressKey(window, Keys.Enter);
         expect(await NoWindowAsync() && !IsDisposed, "Enter puts installing off");
         expect(HelpItems().Any(item => item.Text == "Install update") && topBar.HelpDot, "the Help menu offers to install later");
         input = @"C:\Videos\holiday.mp4";
         ClickUpdate();
         window = await WindowAsync();
-        expect(downloads == 2 && Describe(window) == ready.Replace("to install. /", "to install.\n\nThe video opens again, but segments you haven't saved in a project are not kept. /"), $"installing later shows \"{Describe(window)}\"");
+        expect(downloads == 2 && Describe(window) == ready.Replace(" Windows", "\n\nThe video opens again, but segments you haven't saved in a project are not kept.\n\nWindows"), $"installing later shows \"{Describe(window)}\"");
         PressKey(window, Keys.Escape);
         expect(await NoWindowAsync() && !IsDisposed, "Esc puts installing off");
         input = null;
@@ -387,7 +388,7 @@ public sealed partial class MainForm
         ClickUpdate();
         var window = await WindowAsync();
         expect(Describe(window) == "Update ready / The update is ready / VideoTrimmer will close, install " + NewVersion
-            + " and reopen. Windows will ask for permission to install.\n\nWait for the export to finish first, or cancel it. VideoTrimmer will ask again then. / Later", $"installing during an export shows \"{Describe(window)}\"");
+            + " and reopen.\n\nWait for the export to finish first, or cancel it. VideoTrimmer will ask again then.\n\nWindows will ask for permission. / Later", $"installing during an export shows \"{Describe(window)}\"");
         Press(window, "Later");
         await NoWindowAsync();
         exporting = false;

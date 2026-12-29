@@ -107,6 +107,7 @@ public sealed partial class MainForm
         UpdateReadouts();
         LayoutChrome();
 
+        await RenderHelpAsync(folder, "7");
         await SaveDialogAsync(new ShortcutsDialog(), folder, "7-shortcuts");
         await SaveDialogAsync(SeparateFilesCard(3), folder, "7-dialog-separate-files");
         await SaveDialogAsync(MessageBox.Create("holiday_trimmed.mp4 already exists.\n\nReplace it?", "VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, "Replace"), folder, "7-dialog-replace");
@@ -148,6 +149,38 @@ public sealed partial class MainForm
         await SaveDialogAsync(MessageBox.Create("holiday_trimmed.mp4 already exists.\n\nReplace it?", "VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, "Replace"), folder, "9-light-dialog");
         await SaveDialogAsync(new UpdateDialog(UpdateNotice.Available(NewRelease, CheckedVersion), _ => { }), folder, "9-light-update");
         Save(Popup(topBar.FileMenu), folder, "9-light-menu", close: true);
+        await RenderHelpAsync(folder, "9-light");
+    }
+
+    /// <summary>The Help menu, the Help window on a topic, the questions and a search, and About.</summary>
+    async Task RenderHelpAsync(string folder, string prefix)
+    {
+        var menu = Popup(topBar.HelpMenu);
+        await Task.Delay(100);
+        using (var window = Picture(this))
+        using (var list = Picture(menu))
+        {
+            // Where the menu is over the window; the picture leaves out the window's invisible borders.
+            using (var g = Graphics.FromImage(window)) g.DrawImageUnscaled(list, menu.Left - Left - (Width - window.Width) / 2, menu.Top - Top);
+            window.Save(Path.Combine(folder, prefix + "-help-menu.png"), System.Drawing.Imaging.ImageFormat.Png);
+        }
+
+        menu.Close();
+        ShowHelp();
+        await Task.Delay(300);
+        Save(help!, folder, prefix + "-help");
+        ShowHelp(HelpContent.ShortcutsAnchor);
+        await Task.Delay(200);
+        Save(help!, folder, prefix + "-help-shortcuts");
+        help!.SearchFor("exact frames");
+        await Task.Delay(200);
+        Save(help, folder, prefix + "-help-search");
+        help.SearchFor("zebra");
+        help.Size = help.MinimumSize;
+        await Task.Delay(200);
+        Save(help, folder, prefix + "-help-none-small");
+        help.Close();
+        await SaveDialogAsync(AboutCard(), folder, prefix + "-about");
     }
 
     async Task RenderProjectAsync(string project, string folder)

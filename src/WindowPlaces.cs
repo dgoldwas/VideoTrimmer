@@ -224,6 +224,7 @@ sealed class WindowPlaces(string path)
         {
             CheckWindow("Main", () => new MainForm(null, checkForUpdates: false, places: places), resizable: true);
             CheckWindow("Preferences", () => new PreferencesDialog(new AppSettings(), places), resizable: true);
+            CheckWindow("Help", () => new HelpWindow(null, places, (_, _) => { }), resizable: true);
             CheckWindow("Shortcuts", () => new ShortcutsDialog(places), resizable: false);
             Expect(places.Find("Main") is not null && places.Find("Preferences") is not null, "each window has its own place");
 

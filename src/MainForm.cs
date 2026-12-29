@@ -371,7 +371,7 @@ public sealed partial class MainForm : Form
 
         if (keyData == Keys.F1)
         {
-            ShowShortcuts();
+            ShowHelp();
             return true;
         }
 

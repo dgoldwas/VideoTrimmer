@@ -17,6 +17,8 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="assets\VideoTrimmer.ico" LogicalName="VideoTrimmer.ico" />
+    <!-- The Help window's text. -->
+    <EmbeddedResource Include="docs\HELP.md" LogicalName="HELP.md" />
     <Compile Remove="tests\**\*.cs" />
     <!-- A local FFmpeg for running from bin. build.ps1 gives the portable copy the pinned build; installed copies use the shared one. -->
     <None Update="tools\ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />

@@ -7,32 +7,40 @@ internal static class Program
     {
         // Before the self-test too: it opens real windows, which should see the screen at its true scale.
         ApplicationConfiguration.Initialize();
-        if (args is ["--check"])
+        if (args is ["--check", .. var parts])
         {
-            var errors = TimeMath.SelfCheck()
-                .Concat(FrameCache.SelfCheck())
-                .Concat(StillCapture.SelfCheck())
-                .Concat(OutputFormats.SelfCheck())
-                .Concat(ExportService.SelfCheck())
-                .Concat(MediaProbe.SelfCheck())
-                .Concat(CutList.SelfCheck())
-                .Concat(AudioWaveform.SelfCheck())
-                .Concat(EditPlayer.SelfCheck())
-                .Concat(TimelineControl.SelfCheck())
-                .Concat(UpdateService.SelfCheck())
-                .Concat(Theme.SelfCheck())
-                .Concat(AppSettings.SelfCheck())
-                .Concat(WindowPlaces.SelfCheck())
-                .Concat(Menus.SelfCheck())
-                .Concat(MainForm.TopBarSelfCheck())
-                .Concat(MainForm.UpdateSelfCheck())
-                .Concat(MessageBox.SelfCheck())
-                .Concat(PreferencesDialog.SelfCheck())
-                .Concat(Toast.SelfCheck())
-                .Concat(DropPrompt.SelfCheck())
-                .Concat(SidePanel.SelfCheck())
-                .Concat(FfmpegRunner.SelfCheck())
-                .ToList();
+            // Names after --check run only those parts, which can then run side by side with a TEMP of their own.
+            (string Name, Func<IReadOnlyList<string>> Run)[] all =
+            [
+                ("TimeMath", TimeMath.SelfCheck),
+                ("FrameCache", FrameCache.SelfCheck),
+                ("StillCapture", StillCapture.SelfCheck),
+                ("OutputFormats", OutputFormats.SelfCheck),
+                ("ExportService", ExportService.SelfCheck),
+                ("MediaProbe", MediaProbe.SelfCheck),
+                ("CutList", CutList.SelfCheck),
+                ("AudioWaveform", AudioWaveform.SelfCheck),
+                ("EditPlayer", EditPlayer.SelfCheck),
+                ("TimelineControl", TimelineControl.SelfCheck),
+                ("UpdateService", UpdateService.SelfCheck),
+                ("Theme", Theme.SelfCheck),
+                ("AppSettings", AppSettings.SelfCheck),
+                ("WindowPlaces", WindowPlaces.SelfCheck),
+                ("Menus", Menus.SelfCheck),
+                ("TopBar", MainForm.TopBarSelfCheck),
+                ("Update", MainForm.UpdateSelfCheck),
+                ("MessageBox", MessageBox.SelfCheck),
+                ("PreferencesDialog", PreferencesDialog.SelfCheck),
+                ("Toast", Toast.SelfCheck),
+                ("DropPrompt", DropPrompt.SelfCheck),
+                ("SidePanel", SidePanel.SelfCheck),
+                ("FfmpegRunner", FfmpegRunner.SelfCheck),
+                ("HelpPage", HelpPage.SelfCheck),
+                ("Help", MainForm.HelpSelfCheck),
+            ];
+            var errors = parts.Except(all.Select(part => part.Name)).Select(name => "There is no check named " + name).ToList();
+            foreach (var (name, run) in all)
+                if (parts.Length == 0 || parts.Contains(name)) errors.AddRange(run());
             var path = Path.Combine(Path.GetTempPath(), "vt-check.txt");
             File.WriteAllLines(path, errors.Count == 0 ? ["ok"] : errors);
             Environment.Exit(errors.Count == 0 ? 0 : 1);

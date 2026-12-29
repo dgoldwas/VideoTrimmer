@@ -233,10 +233,10 @@ static class MessageBox
     }
 }
 
-/// <summary>Every keyboard and mouse shortcut on one sheet, opened from the Help menu or with F1.</summary>
+/// <summary>Every keyboard and mouse shortcut on one sheet, opened from the Help menu.</summary>
 sealed class ShortcutsDialog : GlassCard
 {
-    static readonly (string Keys, string Does)[] Rows =
+    internal static readonly (string Keys, string Does)[] Rows =
     [
         ("Space", "Play or pause the edit"),
         (",  and  .", "Previous and next cut"),
@@ -258,7 +258,7 @@ sealed class ShortcutsDialog : GlassCard
         ("Ctrl+S,  Ctrl+Shift+S", "Save the project, save it as"),
         ("Ctrl+E", "Export"),
         ("Ctrl+,", "Preferences: theme and accent color"),
-        ("F1", "Show this sheet"),
+        ("F1", "Open VideoTrimmer Help"),
     ];
 
     readonly WindowMemory memory;
@@ -277,12 +277,6 @@ sealed class ShortcutsDialog : GlassCard
     {
         base.OnHandleCreated(e);
         memory.Restore();
-    }
-
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        base.OnKeyDown(e);
-        if (e.KeyCode == Keys.F1) Close();
     }
 
     sealed class Sheet : GlassControl

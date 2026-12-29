@@ -44,7 +44,7 @@ if ($Install) {
 
 if ($Release) {
   $tag = "v$version"
-  $notes = "VideoTrimmer $version. Install with the Setup.exe below; installed copies offer this release from Help > Check for updates. Setup installs the Microsoft .NET 8 Desktop Runtime if it is missing and the FFmpeg build shared by Warm Butter apps (Program Files\WarmButter\_Common\FFmpeg)."
+  $notes = "VideoTrimmer $version. Install with the Setup.exe below; installed copies offer this release from Help > Check for Updates. Setup installs the Microsoft .NET 8 Desktop Runtime if it is missing and the FFmpeg build shared by Warm Butter apps (Program Files\WarmButter\_Common\FFmpeg)."
   # Tag the commit that was built, not whatever the default branch points at.
   $commit = (& git -C $PSScriptRoot rev-parse HEAD).Trim()
   & gh release create $tag $setup --repo dgoldwas/VideoTrimmer --target $commit --title "VideoTrimmer $version" --notes $notes

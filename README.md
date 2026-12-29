@@ -14,7 +14,9 @@
   &nbsp;·&nbsp;
   <a href="#what-you-get">Features</a>
   &nbsp;·&nbsp;
-  <a href="#controls">Shortcuts</a>
+  <a href="docs/HELP.md">Help</a>
+  &nbsp;·&nbsp;
+  <a href="docs/HELP.md#keyboard-shortcuts">Shortcuts</a>
   &nbsp;·&nbsp;
   <a href="docs/sales/VideoTrimmer-Sales-Sheet.pdf">Sales sheet (PDF)</a>
 </p>
@@ -53,7 +55,7 @@ Put the playhead where the break starts and press `S`. Move to where it ends and
   <img src="docs/images/timeline.png" alt="The filmstrip with three numbered kept segments and the removed parts hatched out" width="100%">
 </p>
 
-The **Segments** sidebar lists every piece you're keeping: its in and out, its length, and where it will land in the export. Click one to fine-tune it by timecode or frame number. `Ctrl`+click a few to export just those. Drag one segment into another to merge them. Made a mistake? `Ctrl+Z`.
+The **Segments** sidebar lists every piece you're keeping: its in and out, its length, and where it will land in the export. Click one to fine-tune it by timecode or frame number. `Ctrl`+click a few to export just those. Drag one segment into another on the filmstrip to merge them. Made a mistake? `Ctrl+Z`.
 
 ### Fast copy or exact frames: your call
 
@@ -61,7 +63,7 @@ The **Segments** sidebar lists every piece you're keeping: its in and out, its l
   <img src="docs/images/exact-export.png" alt="An Exact frames export in progress, with quality presets, a 1080p size option, and a progress bar beside a Cancel button" width="100%">
 </p>
 
-**Fast video copy** finishes in seconds and keeps the original picture untouched; the cut may start a moment early, on the nearest keyframe. **Exact frames** re-encodes only the parts you keep, so every cut is precise. Either way, save in the source's container or as MP4, MKV or MOV, with audio converted to stereo AAC so it plays everywhere. Progress shows in its own strip, and Cancel is always one click away.
+**Fast video copy** finishes in seconds and keeps the original picture untouched; the cut may start a moment early, on the nearest keyframe. **Exact frames** re-encodes only the parts you keep, so every cut is precise. HDR videos and the 1080p size always use Exact frames. Either way, save in the source's container or as MP4, MKV or MOV, with audio converted to stereo AAC so it plays everywhere. Progress shows in its own strip, and Cancel is always one click away.
 
 Zoom the timeline (`Ctrl`+wheel, or `+` and `-`) to work frame by frame in a long video. An overview bar keeps the whole clip in view while you're zoomed in.
 
@@ -81,7 +83,7 @@ Dark or light, with seven accent colors. The backdrop picks up a soft tint from 
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/shortcuts.png" alt="The keyboard shortcuts sheet" width="100%"><br>
-      <b>Keyboard first.</b> Every action has a shortcut. Press <code>F1</code> any time to see them all.
+      <b>Keyboard first.</b> Trim, split, play, zoom and export without the mouse. <b>Help → Keyboard shortcuts</b> shows every key.
     </td>
   </tr>
 </table>
@@ -89,6 +91,10 @@ Dark or light, with seven accent colors. The backdrop picks up a soft tint from 
 ### Pick up where you left off
 
 Save your segment list as a **project** (`Ctrl+S`) and reopen it later to carry on where you stopped. A dot in the title bar tells you when something isn't saved, and VideoTrimmer asks before throwing work away.
+
+### Help that is always there
+
+Press `F1` for the whole guide: getting started, every part of the window, questions, shortcuts and fixes. It can be searched and works without the internet. You can also [read it here](docs/HELP.md).
 
 ## Get it
 
@@ -114,11 +120,11 @@ Works with MKV, MP4, MOV, AVI, WebM, TS, M2TS, WMV and more. Requires 64-bit Win
 - HDR processing also applies to still previews, the filmstrip, segment thumbnails and playback, at preview resolution.
 - **Export size:** Exact frames offers Source resolution or Up to 1080p (faster). The 1080p option fits the picture inside 1920×1080 without enlarging smaller sources. Balanced uses x264 veryfast at CRF 23; High keeps the slower CRF 18 encode. A faster preset can produce larger files at the same CRF.
 - Work under way and hints appear in a strip below the timeline. Results and problems pop up over the picture: news goes away by itself, while problems and finished exports stay until you close them. Export has a separate progress bar and percentage, and Cancel stays beside the Export button.
-- Exact mode offers High / Balanced / Small quality presets and an optional copy-audio setting.
+- Exact mode offers High / Balanced / Small quality presets.
 - When the source has subtitle tracks, Exact mode can burn one into the picture. Text subtitles (SRT, ASS, mov_text, WebVTT) are drawn with libass, using any fonts the file carries; picture subtitles (Blu-ray PGS, DVD, DVB) are overlaid. The burned file leaves out the subtitle streams so they do not show twice.
 - Keep mapped audio tracks and supported subtitles in Fast video copy; audio tracks are downmixed individually to stereo AAC. Data tracks are omitted.
 - **Preferences** (the gear in the title bar, the **Edit** menu or `Ctrl+,`): a light or dark theme and one of seven accent colors, the same set as WB Tunes. Choices show at once; **OK** keeps them and **Cancel** puts the saved look back. They are kept in `%LOCALAPPDATA%\VideoTrimmer\settings.json`.
-- **Windows come back where you left them:** the main window and Preferences remember their position, size and whether they were maximized, and the shortcuts sheet remembers its position, in `windows.json` beside the settings. If a monitor is gone or has changed, the window is moved and shrunk to fit one that is there.
+- **Windows come back where you left them:** the main window, Preferences and Help remember their position, size and whether they were maximized, and the shortcuts sheet remembers its position, in `windows.json` beside the settings. If a monitor is gone or has changed, the window is moved and shrunk to fit one that is there.
 - Installs to `C:\Program Files\WarmButter\VideoTrimmer` and updates itself from this repository's GitHub releases.
 
 ## Controls
@@ -127,11 +133,11 @@ Works with MKV, MP4, MOV, AVI, WebM, TS, M2TS, WMV and more. Requires 64-bit Win
 - Shift-click sets the in point. Alt-click sets the out point so the current frame is included.
 - `I` and `O` do the same at the playhead. Left and Right step one frame. Shift plus an arrow steps one second. Home and End jump to the selection edges. `[` and `]` nudge the edge nearest the playhead.
 - The mouse wheel steps one frame while the pointer is over the preview or the filmstrip.
-- `S` (or **Split** in the dock under the preview) splits the segment under the playhead. `N` (or **New segment**) starts a new segment at the playhead that runs to the next kept segment or the end. `Delete` removes the selected segment. **Reset** keeps the whole video again. `F1` lists every shortcut.
+- `S` (or **Split** in the dock under the preview) splits the segment under the playhead. `N` (or **New segment**) starts a new segment at the playhead that runs to the next kept segment or the end. `Delete` removes the selected segment. **Reset** keeps the whole video again. **Help → Keyboard shortcuts** lists every key, and `F1` opens the help.
 - Click a segment in the sidebar, or click inside another segment on the filmstrip, to make it the one the handles edit.
 - The title bar has two rows. The first shows the app's name, what is open and its details, with **Open**, the Preferences gear and the window buttons at the right; drag it to move the window. The **File**, **Edit** and **Help** menus are in the second (`Alt` reaches them from the keyboard, then the arrow keys move between them). **Edit → Undo** (`Ctrl+Z`) and **Redo** (`Ctrl+Y`) step through changes to the segments: trims, splits, new and removed segments, merges, Reset.
 - A **project** is a video's segment list. **File → Save project** (`Ctrl+S`) writes it to a JSON file with the video's path and each segment's in and out frame; **Save project as…** (`Ctrl+Shift+S`) picks a new file. **Open project…** (`Ctrl+Shift+O`, or drop the file on the window) opens that video and restores the segments; if the video has moved, they go onto the one that is open. **New** (`Ctrl+N`) closes the video for a fresh start. A dot after the name in the title bar means unsaved changes, and VideoTrimmer asks before New, opening something else, or closing throws them away.
-- To export only some segments, select several in the sidebar: `Ctrl`+click adds or removes one, `Shift`+click selects a range, and `Ctrl+A` selects all. Selected rows show a ✓ and the button changes to **Export N selected…**. Export then saves just those, stitched or as separate files. A plain click or `Esc` goes back to a single selection, and then Export uses every segment again. A segment's `×` removes it. Dragging a segment into another one merges them when you let go.
+- To export only some segments, select several in the sidebar: `Ctrl`+click adds or removes one, `Shift`+click selects a range, and `Ctrl+A` selects all. Selected rows show a ✓ and the button changes to **Export N selected…**. Export then saves just those, stitched or as separate files. A plain click or `Esc` goes back to a single selection, and then Export uses every segment again. A segment's `×` removes it. Dragging a segment into another one on the filmstrip merges them when you let go.
 - `Space` (or a click on the preview) plays and pauses the edit from the playhead. A playhead inside a cut starts at the next kept frame. `,` and `.` jump to the previous and next cut. While playing they skip between joins; while paused they also stop at each segment's out point.
 - `Ctrl`+wheel zooms the timeline around the pointer. `+`, `-` and `0` zoom in, zoom out and fit the selection to the timeline (`0` again shows the whole video). A tilt wheel or sideways touchpad swipe pans. Dragging a handle past the edge of a zoomed view scrolls it.
 
@@ -148,7 +154,9 @@ Installed Warm Butter apps share two things instead of each carrying a copy:
 
 The portable zip (`VideoTrimmer-<version>-win-x64.zip`) needs neither: it carries its own .NET runtime and FFmpeg in `tools\`.
 
-Choose **Help → Check for updates** to check GitHub for a newer release. VideoTrimmer also checks shortly after it starts and every six hours. The answer appears in a window of its own; the checks VideoTrimmer does by itself stay quiet unless there is news. When an update exists, **Help** gets a dot and the menu item changes to **Update to …**. **Download and install** downloads the installer while you keep working and checks it against GitHub's SHA-256. VideoTrimmer then asks before it closes, installs through a Windows permission prompt, and reopens with the same video; **Later** leaves it ready under **Help → Install update** until VideoTrimmer closes. **About VideoTrimmer** in the same menu shows the running version.
+Choose **Help → Check for Updates…** to check GitHub for a newer release. VideoTrimmer also checks shortly after it starts and every six hours. The answer appears in a window of its own; the checks VideoTrimmer does by itself stay quiet unless there is news. When an update exists, **Help** gets a dot and the menu item changes to **Update to …**. **Download and install** downloads the installer while you keep working and checks it against GitHub's SHA-256. VideoTrimmer then asks before it closes, installs through a Windows permission prompt, and reopens with the same video; **Later** leaves it ready under **Help → Install update** until VideoTrimmer closes. **About VideoTrimmer** in the same menu shows the running version, and **What's new** opens the [releases page](https://github.com/dgoldwas/VideoTrimmer/releases), which has the changes in each version.
+
+The **Help** menu also has the help (`F1`), the frequently asked questions, the shortcuts, and links to this page and warmbutter.com. **Report a problem…** opens a new issue here with the VideoTrimmer version, Windows version and processor type filled in; nothing is sent until you submit it.
 
 The check reads this public repository's releases anonymously. When `VIDEOTRIMMER_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or a GitHub CLI sign-in is available it is used too, which raises GitHub's rate limit.
 
@@ -183,11 +191,11 @@ The project's `<Version>` is the only place the version is set. It is YYYY.MM.DD
 
 `build.ps1` (which `build-installer.ps1` runs) makes two builds. The portable copy, `artifacts\VideoTrimmer-<version>-win-x64`, is self-contained with FFmpeg in `tools\`. The installer payload, `obj\installer-payload`, is framework-dependent and has no FFmpeg; Setup installs the shared FFmpeg staged in `obj\shared-ffmpeg` and checks for the .NET 8 Desktop Runtime. The FFmpeg build id is set in `SharedFfmpegBuild` (`src\FfmpegRunner.cs`) and `FfmpegBuild` (`installer\VideoTrimmer.iss`), and the build stops if they differ.
 
-`VideoTrimmer.exe --render <folder>` makes a short test clip and saves pictures of the window in its main states (empty, loaded, trimmed, Exact mode, zoomed, exporting), the title bar, the File and Edit menus, the shortcuts sheet, sample dialogs and notifications, the keyboard focus ring and Preferences, then the light theme, for checking the UI without clicking through it.
+`VideoTrimmer.exe --render <folder>` makes a short test clip and saves pictures of the window in its main states (empty, loaded, trimmed, Exact mode, zoomed, exporting), the title bar, the menus, the help window, About, the shortcuts sheet, sample dialogs and notifications, the keyboard focus ring and Preferences, then the light theme, for checking the UI without clicking through it.
 
 `VideoTrimmer.exe --render-project <project.json> <folder>` checks reopening a supplied project without changing it, saves processed/unprocessed preview comparisons, and silently exercises the playback decoder. `dotnet run --project tests/ExportVerification.csproj -- --project <project.json> <folder>` verifies full separate and stitched 1080p exports against the saved frame counts, output color tags and stream counts; use the packaged FFmpeg on `PATH`. These diagnostics write only to the requested output folder.
 
-`build.ps1` uses a pinned, checksum-verified GPL FFmpeg build from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) and checks it has libx264 and the HDR filters. Exact-frame export needs libx264, which LGPL builds leave out. The shared FFmpeg folder holds exactly the same files, including `FFmpeg-BUILD.txt`, in every Warm Butter app. It runs the `--check` self-test on both builds, and `--find-ffmpeg` to confirm that the portable copy uses its `tools\` folder and the installed layout uses the shared folder. The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php). The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php). The icon comes from `assets\make-icon.ps1`.
+`build.ps1` uses a pinned, checksum-verified GPL FFmpeg build from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) and checks it has libx264 and the HDR filters. Exact-frame export needs libx264, which LGPL builds leave out. The shared FFmpeg folder holds exactly the same files, including `FFmpeg-BUILD.txt`, in every Warm Butter app. It runs the `--check` self-test on both builds (names after it, such as `--check Help WindowPlaces`, run only those parts), and `--find-ffmpeg` to confirm that the portable copy uses its `tools\` folder and the installed layout uses the shared folder. The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php). The icon comes from `assets\make-icon.ps1`.
 
 ## Trimming behavior
 
@@ -209,12 +217,14 @@ The audio waveform under the filmstrip is turned off for now (`WaveformEnabled` 
   - `Theme.cs`, `Glass.cs`, `UiControls.cs`, `TimelineControl.cs`: colors and fonts, the frame-tinted backdrop and glass painting, custom controls, and the filmstrip timeline.
   - `WindowPlaces.cs`: remembers where each window was and fits it to the monitors there are.
   - `Dialogs.cs`, `Toast.cs`: glass dialogs, Preferences and the shortcuts sheet; notifications and tooltips.
+  - `HelpWindow.cs`, `HelpPage.cs`, `HelpContent.cs`, `MainForm.Help.cs`, `MainForm.HelpCheck.cs`: the Help menu, the help window and its checks.
   - `ExportModeCopy.cs`, `ExactExportOptions.cs`, `OutputFormat.cs`: export-mode copy, presets, and output containers.
   - `TimeMath.cs`, `FfmpegRunner.cs`, `MediaProbe.cs`, `StillCapture.cs`, `FilmstripService.cs`, `ExportService.cs`: frame math, FFmpeg helpers, probe, stills, filmstrip, and export plans.
   - `CutList.cs`, `AudioWaveform.cs`, `EditPlayer.cs`: multi-cut segments, the waveform, and playback of the edit.
   - `UpdateService.cs`, `UpdateDialog.cs`, `MainForm.Updates.cs`, `MainForm.UpdatesCheck.cs`: GitHub release checks and the self-update flow.
 - `tests\`: the export verification harness and the version rule checks.
 - `build.ps1`, `build-installer.ps1`, `version-rules.ps1`, `prune-installers.ps1`, `installer\VideoTrimmer.iss`, `assets\`: release build, installer, and icon.
+- `docs\HELP.md`: the help. It is built into the program, where `##` starts a group and `###` a topic, so a change here also changes the help window.
 - `docs\`: screenshots, export performance notes, and the sales sheet.
 - `tools/README.md`: notes about optional local FFmpeg executables.
 - `UPDATE.md`: changelog and packaging notes.

@@ -62,14 +62,6 @@ public sealed partial class MainForm
         yield return Menus.Item("Preferences…", false, ShowPreferences, "Ctrl+,");
     }
 
-    IEnumerable<ToolStripItem> HelpItems()
-    {
-        yield return Menus.Item("Keyboard shortcuts", false, ShowShortcuts, "F1");
-        yield return Menus.Separator();
-        yield return Menus.Item(UpdateLabel, false, OnUpdateClick, enabled: !updateCheckAsked);
-        yield return Menus.Item("About VideoTrimmer", false, ShowAbout, UpdateService.CurrentVersion);
-    }
-
     /// <summary>The menu shortcuts that hold Ctrl. Single keys (S, N, Delete) are handled with the other editing keys.</summary>
     bool MenuShortcut(Keys keyData)
     {

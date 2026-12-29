@@ -807,15 +807,13 @@ sealed class DarkField : GlassControl
 {
     public TextBox Box { get; }
 
-    public DarkField()
+    /// <param name="box">The text box to put in the field, when it is not a plain one for timecodes.</param>
+    public DarkField(TextBox? box = null)
     {
-        Box = new TextBox
-        {
-            BorderStyle = BorderStyle.None,
-            BackColor = Theme.Field,
-            ForeColor = Theme.Text,
-            Font = Theme.Mono(10),
-        };
+        Box = box ?? new TextBox { Font = Theme.Mono(10) };
+        Box.BorderStyle = BorderStyle.None;
+        Box.BackColor = Theme.Field;
+        Box.ForeColor = Theme.Text;
         Box.GotFocus += (_, _) => { Box.BackColor = Theme.FieldFocused; Invalidate(); Box.SelectAll(); };
         Box.LostFocus += (_, _) => { Box.BackColor = Theme.Field; Invalidate(); };
         Controls.Add(Box);

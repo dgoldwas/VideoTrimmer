@@ -30,7 +30,7 @@ public sealed partial class MainForm
     string UpdateLabel => updateDownload is not null ? $"Downloading… {updateDownloaded:P0}"
         : pendingUpdateSetup is not null ? "Install update"
         : availableUpdate is { } found ? $"Update to {found.Version}"
-        : "Check for updates";
+        : "Check for Updates…";
 
     void StartUpdateChecks()
     {
@@ -55,13 +55,6 @@ public sealed partial class MainForm
     {
         updateTimer.Stop();
         try { updateLifetime.Cancel(); } catch (ObjectDisposedException) { }
-    }
-
-    void ShowAbout()
-    {
-        MessageBox.Show(this,
-            $"VideoTrimmer {UpdateService.CurrentVersion}\n\nCuts a video down to the parts you want to keep.\nUses FFmpeg for reading and writing video, and NAudio for playback sound.",
-            "About VideoTrimmer", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     /// <summary>The download's progress for the status strip, unless an export or the filmstrip is using it; null ends it.</summary>

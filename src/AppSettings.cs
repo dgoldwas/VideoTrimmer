@@ -19,33 +19,38 @@ sealed class AppSettings
     /// </summary>
     internal bool Unreadable { get; private set; }
 
+    /// <summary>The file these came from, where they are read and saved again unless another is named.</summary>
+    string? source;
+
     /// <summary>The saved settings, or the defaults when there are none or the file can't be read. A busy file is tried again briefly.</summary>
     public static AppSettings Load(string? path = null)
     {
+        path ??= DefaultPath;
         for (var attempt = 0; ; attempt++)
         {
             try
             {
-                var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path ?? DefaultPath), Options) ?? new AppSettings();
+                var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Options) ?? new AppSettings();
+                loaded.source = path;
                 loaded.Accent = Theme.FindTint(loaded.Accent).Name;
                 return loaded;
             }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or JsonException)
             {
-                return new AppSettings();
+                return new AppSettings { source = path };
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                if (attempt == 9) return new AppSettings { Unreadable = true };
+                if (attempt == 9) return new AppSettings { source = path, Unreadable = true };
                 Thread.Sleep(20);
             }
         }
     }
 
     /// <summary>Reads the file again when it couldn't be read before. Returns true when these are now the saved settings.</summary>
-    public bool Recover(string? path = null)
+    public bool Recover()
     {
-        if (!Unreadable || Load(path) is not { Unreadable: false } saved) return false;
+        if (!Unreadable || Load(source) is not { Unreadable: false } saved) return false;
         (DarkTheme, Accent, Unreadable) = (saved.DarkTheme, saved.Accent, false);
         return true;
     }
@@ -57,7 +62,7 @@ sealed class AppSettings
     public bool Save(string? path = null)
     {
         if (Unreadable) return false;
-        path ??= DefaultPath;
+        path ??= source ?? DefaultPath;
         for (var attempt = 0; ; attempt++)
         {
             try
@@ -111,11 +116,11 @@ sealed class AppSettings
             using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
             {
                 blocked = Load(path);
-                Expect(blocked is { DarkTheme: true, Accent: "Butter", Unreadable: true } && !blocked.Recover(path), "a file that stays busy means the defaults for now");
+                Expect(blocked is { DarkTheme: true, Accent: "Butter", Unreadable: true } && !blocked.Recover(), "a file that stays busy means the defaults for now");
             }
 
             Expect(!blocked.Save(path) && File.ReadAllText(path) == before, "the defaults are not saved over a file that couldn't be read");
-            Expect(blocked.Recover(path) && blocked is { DarkTheme: false, Accent: "Mint" }, "the saved settings come back once the file can be read");
+            Expect(blocked.Recover() && blocked is { DarkTheme: false, Accent: "Mint" }, "the saved settings come back once the file can be read");
             blocked.Accent = "Sky";
             Expect(blocked.Save(path) && Load(path) is { DarkTheme: false, Accent: "Sky" }, "settings read later can be saved again");
             File.WriteAllText(path, "{ not json");

@@ -25,6 +25,7 @@ internal static class Program
                 ("UpdateService", UpdateService.SelfCheck),
                 ("Theme", Theme.SelfCheck),
                 ("AppSettings", AppSettings.SelfCheck),
+                ("BusySettings", MainForm.BusySettingsSelfCheck),
                 ("WindowPlaces", WindowPlaces.SelfCheck),
                 ("Menus", Menus.SelfCheck),
                 ("TopBar", MainForm.TopBarSelfCheck),

@@ -245,6 +245,7 @@ public sealed partial class MainForm : Form
     {
         base.OnShown(e);
         LayoutChrome();
+        if (settings.Unreadable) SetStatus(SettingsUnreadable, StatusKind.Error);
         if (!string.IsNullOrWhiteSpace(startupPath))
             OpenPath(startupPath);
     }
@@ -1566,10 +1567,17 @@ public sealed partial class MainForm : Form
         dialog.ShowDialog(this);
     }
 
+    const string SettingsUnreadable = "VideoTrimmer couldn't read your saved preferences, so it opened with its usual look. They are safe: open Preferences to try again.";
+
     void ShowPreferences()
     {
         // Another program was using the file as VideoTrimmer started, so what was saved isn't showing yet.
-        if (settings.Recover()) Theme.Apply(settings.DarkTheme, settings.Accent);
+        if (settings.Recover())
+        {
+            Theme.Apply(settings.DarkTheme, settings.Accent);
+            if (toasts.Find(shown => shown.Toast.AccessibleName == SettingsUnreadable).Toast is { } warning) RemoveToast(warning);
+        }
+
         using var dialog = new PreferencesDialog(settings, places);
         if (dialog.ShowDialog(this) == DialogResult.OK && !settings.Save())
             SetStatus("The preferences couldn't be saved, so they last only until VideoTrimmer closes.", StatusKind.Error);

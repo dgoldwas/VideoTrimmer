@@ -66,7 +66,7 @@ public sealed partial class MainForm
     {
         yield return Menus.Item("Keyboard shortcuts", false, ShowShortcuts, "F1");
         yield return Menus.Separator();
-        yield return Menus.Item(updateLabel, false, OnUpdateClick, enabled: !updateBusy);
+        yield return Menus.Item(UpdateLabel, false, OnUpdateClick, enabled: !updateCheckAsked);
         yield return Menus.Item("About VideoTrimmer", false, ShowAbout, UpdateService.CurrentVersion);
     }
 

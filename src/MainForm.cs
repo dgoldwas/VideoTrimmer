@@ -120,7 +120,6 @@ public sealed partial class MainForm : Form
         };
         ShowIdle();
         if (checkForUpdates) StartUpdateChecks();
-        else ShowVersion();
     }
 
     void BuildUi()

@@ -1,5 +1,11 @@
 # Updates
 
+## Unreleased
+
+- **Checking for updates now answers in a window**, the same one as in the other Warm Butter apps: up to date, a new version, or why the check failed, with a link to the release notes. Before, some answers were notices in the corner of the picture. Checks VideoTrimmer does by itself are as quiet as before.
+- **Updates download while you keep working.** VideoTrimmer asks before it closes to install, instead of closing as soon as the download ends, and waits for an export to finish. Choosing the download in the **Help** menu shows how far it is and can cancel it.
+- A slow check says that it is running and can be canceled.
+
 ## 2026-12-28 (2026.12.28.2)
 
 - The Start menu shortcut is now in a **WarmButter** folder, alongside the other Warm Butter apps. Updating removes the old top-level shortcut.

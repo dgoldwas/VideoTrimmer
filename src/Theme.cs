@@ -72,6 +72,8 @@ static class Theme
     // Controls, dialogs and toasts, with WB Tunes' values so the apps match.
     /// <summary>Paragraphs in dialogs, and a button's label while it is pressed.</summary>
     public static Color Body { get; private set; }
+    /// <summary>The words under the heading of the update window.</summary>
+    public static Color Secondary { get; private set; }
     /// <summary>The solid card behind dialogs and Preferences.</summary>
     public static Color Dialog { get; private set; }
     public static Color DialogBorder { get; private set; }
@@ -179,6 +181,7 @@ static class Theme
             WindowBorder = Color.FromArgb(40, 44, 52);
             BackdropStrength = 0.22f;
             Body = Hex(0xD6D6DA);
+            Secondary = Hex(0xB4B4BA);
             Dialog = Hex(0x232326);
             DialogBorder = Color.FromArgb(26, 255, 255, 255);
             Toast = Hex(0x343439);
@@ -221,6 +224,7 @@ static class Theme
             WindowBorder = Color.FromArgb(200, 200, 206);
             BackdropStrength = 0.16f;
             Body = Hex(0x2C2C31);
+            Secondary = Hex(0x55555C);
             Dialog = Hex(0xFBFBFC);
             DialogBorder = Color.FromArgb(23, 0, 0, 0);
             Toast = Color.White;
@@ -283,7 +287,7 @@ static class Theme
             }
 
             if (Contrast(Text, Base) < 7 || Contrast(Muted, Base) < 4.5) errors.Add($"{(theme ? "dark" : "light")}: text contrast is too low");
-            if (Contrast(Body, Dialog) < 7 || Contrast(Muted, Dialog) < 4.5 || Contrast(Text, Toast) < 7) errors.Add($"{(theme ? "dark" : "light")}: text contrast in dialogs and toasts is too low");
+            if (Contrast(Body, Dialog) < 7 || Contrast(Muted, Dialog) < 4.5 || Contrast(Secondary, Dialog) < 4.5 || Contrast(Text, Toast) < 7) errors.Add($"{(theme ? "dark" : "light")}: text contrast in dialogs and toasts is too low");
         }
 
         Set(dark, tint);

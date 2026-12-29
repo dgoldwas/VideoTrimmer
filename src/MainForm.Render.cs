@@ -112,6 +112,10 @@ public sealed partial class MainForm
         await SaveDialogAsync(MessageBox.Create("holiday_trimmed.mp4 already exists.\n\nReplace it?", "VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, "Replace"), folder, "7-dialog-replace");
         await SaveDialogAsync(MessageBox.Create("Save the segments of holiday.mp4 as a project?", "VideoTrimmer", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, "Save", "Don't save"), folder, "7-dialog-save");
 
+        await SaveDialogAsync(new UpdateDialog(UpdateNotice.Available(NewRelease, CheckedVersion), _ => { }), folder, "7-update-available");
+        await SaveDialogAsync(new UpdateDialog(UpdateNotice.UpToDate(CheckedVersion, NotesLink), _ => { }), folder, "7-update-none");
+        await SaveDialogAsync(new UpdateDialog(UpdateNotice.Downloading(NewRelease, 0.42), _ => { }), folder, "7-update-downloading");
+
         // Sample news; nothing was exported.
         ShowToast(@"Saved: C:\Videos\holiday_trimmed.mp4", fromExport: true);
         await Task.Delay(200);
@@ -142,6 +146,7 @@ public sealed partial class MainForm
         Save(this, folder, "9-light");
         await SaveDialogAsync(new PreferencesDialog(new AppSettings { DarkTheme = false, Accent = "Sky" }), folder, "9-light-preferences");
         await SaveDialogAsync(MessageBox.Create("holiday_trimmed.mp4 already exists.\n\nReplace it?", "VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, "Replace"), folder, "9-light-dialog");
+        await SaveDialogAsync(new UpdateDialog(UpdateNotice.Available(NewRelease, CheckedVersion), _ => { }), folder, "9-light-update");
         Save(Popup(topBar.FileMenu), folder, "9-light-menu", close: true);
     }
 

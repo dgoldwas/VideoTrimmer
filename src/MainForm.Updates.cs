@@ -1,19 +1,39 @@
 namespace VideoTrimmer;
 
 // The Help menu offers a manual check; its item changes to "Update to …", and Help gets a dot, when a release is available.
+// Whatever the person asks for is answered in the update window (UpdateDialog), one at a time.
 public sealed partial class MainForm
 {
     readonly System.Windows.Forms.Timer updateTimer = new() { Interval = (int)TimeSpan.FromHours(6).TotalMilliseconds };
     readonly CancellationTokenSource updateLifetime = new();
+    UpdateSource updateSource = new();
     AvailableUpdate? availableUpdate;
+    UpdateDialog? updateDialog;
+    /// <summary>What the open update window's main, extra and closing buttons do, once it has closed.</summary>
+    (Action? Agree, Action? Other, Action? Dismiss) updateAnswers;
+    /// <summary>The check that is running, or null.</summary>
+    CancellationTokenSource? updateCheck;
+    /// <summary>The person is waiting for the check that is running.</summary>
+    bool updateCheckAsked;
+    /// <summary>The download that is running, or null, and how much of the installer is here.</summary>
+    CancellationTokenSource? updateDownload;
+    double updateDownloaded;
     string? pendingUpdateSetup;
     string? pendingUpdateVersion;
-    bool updateBusy;
-    string updateLabel = "Check for updates";
+    /// <summary>The question whether to install is waiting for an export to finish.</summary>
+    bool installQuestionWaits;
+    /// <summary>The person agreed to install, so closing the window hands over the installer.</summary>
+    bool installPendingUpdate;
+    /// <summary>What the status strip was last told about the download.</summary>
+    string? updateStatus;
+
+    string UpdateLabel => updateDownload is not null ? $"Downloading… {updateDownloaded:P0}"
+        : pendingUpdateSetup is not null ? "Install update"
+        : availableUpdate is { } found ? $"Update to {found.Version}"
+        : "Check for updates";
 
     void StartUpdateChecks()
     {
-        ShowVersion();
         if (UpdateService.TakeLastResult() is { } result)
         {
             if (result.StartsWith("failed", StringComparison.OrdinalIgnoreCase))
@@ -37,13 +57,6 @@ public sealed partial class MainForm
         try { updateLifetime.Cancel(); } catch (ObjectDisposedException) { }
     }
 
-    void ShowVersion()
-    {
-        updateLabel = availableUpdate is { } found ? $"Update to {found.Version}" : "Check for updates";
-        topBar.HelpDot = availableUpdate is not null;
-        topBar.HelpMenu.Invalidate();
-    }
-
     void ShowAbout()
     {
         MessageBox.Show(this,
@@ -51,112 +64,209 @@ public sealed partial class MainForm
             "About VideoTrimmer", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
-    async Task CheckForUpdateAsync(bool manual)
+    /// <summary>The download's progress for the status strip, unless an export or the filmstrip is using it; null ends it.</summary>
+    void ShowUpdateStatus(string? text)
     {
-        if (updateBusy || pendingUpdateSetup != null || IsDisposed) return;
-        updateBusy = true;
-        if (manual) SetStatus("Checking for updates…", StatusKind.Busy);
-        try
+        if (IsDisposed || exporting || filmstrip.Building is not null) return;
+        if (text is not null) WriteStrip(text, StatusKind.Busy);
+        else if (updateStatus is not null && workStatus.Message.Text == updateStatus) ShowIdle();
+        updateStatus = text;
+    }
+
+    /// <summary>
+    /// Shows <paramref name="notice"/> in the update window and runs the answer's action once it closes. A window that is
+    /// already open changes to the new notice and its answers, and this returns at once.
+    /// </summary>
+    void ShowUpdateWindow(UpdateNotice notice, Action? agree = null, Action? other = null, Action? dismiss = null)
+    {
+        updateAnswers = (agree, other, dismiss);
+        if (updateDialog is { } open)
         {
-            availableUpdate = await UpdateService.CheckAsync(updateLifetime.Token);
-            if (IsDisposed) return;
-            var known = updateLabel;
-            ShowVersion();
-            if (manual && availableUpdate is null)
-                SetStatus($"VideoTrimmer is up to date (version {UpdateService.CurrentVersion}).", StatusKind.Good);
-            // A release found in the background is only announced once, and never over an export or playback.
-            else if (!manual && availableUpdate is { } found && known != updateLabel && !exporting && !player.IsPlaying)
-                ShowToast($"VideoTrimmer {found.Version} is available. Open the Help menu to update.");
-        }
-        catch (OperationCanceledException) when (updateLifetime.IsCancellationRequested) { }
-        catch (Exception ex)
-        {
-            // Offline or GitHub unavailable: automatic checks try again later.
-            if (manual && !IsDisposed) SetStatus("Couldn't check for updates: " + ex.Message, StatusKind.Error);
+            open.Display(notice);
             return;
         }
-        finally
+
+        DialogResult result;
+        using (updateDialog = new UpdateDialog(notice, updateSource.OpenLink) { Opacity = Opacity })
         {
-            updateBusy = false;
+            try { result = updateDialog.ShowDialog(this); }
+            finally { updateDialog = null; }
         }
 
-        if (manual && availableUpdate is not null) await InstallUpdateAsync();
+        if (IsDisposed) return;
+        (result switch
+        {
+            DialogResult.OK => updateAnswers.Agree,
+            DialogResult.Abort => updateAnswers.Other,
+            _ => updateAnswers.Dismiss,
+        })?.Invoke();
+    }
+
+    /// <summary>A result can come after the window was minimized; it waits until there is a window to show it over.</summary>
+    async Task UntilRestoredAsync()
+    {
+        while (WindowState == FormWindowState.Minimized) await Task.Delay(250, updateLifetime.Token);
+    }
+
+    /// <param name="manual">The person asked, so the answer is shown. Otherwise only a new release is news.</param>
+    async Task CheckForUpdateAsync(bool manual)
+    {
+        if (updateDownload is not null || pendingUpdateSetup is not null || IsDisposed) return;
+        if (manual && !updateCheckAsked)
+        {
+            updateCheckAsked = true;
+            ShowCheckingSoon();
+        }
+
+        // The check that is running answers this one too.
+        if (updateCheck is not null) return;
+        using var check = CancellationTokenSource.CreateLinkedTokenSource(updateLifetime.Token);
+        updateCheck = check;
+        try
+        {
+            UpdateNotice answer;
+            try
+            {
+                var found = await updateSource.Check(check.Token);
+                if (check.IsCancellationRequested || IsDisposed) return;
+                var known = availableUpdate?.Version;
+                availableUpdate = found.Update;
+                topBar.HelpDot = availableUpdate is not null;
+                answer = availableUpdate is { } update ? UpdateNotice.Available(update, updateSource.CurrentVersion) : UpdateNotice.UpToDate(updateSource.CurrentVersion, found.LatestUrl);
+                // A release found in the background is only announced once, and never over an export or playback.
+                if (!updateCheckAsked && availableUpdate is { } news && news.Version != known && !exporting && !player.IsPlaying)
+                    ShowToast($"VideoTrimmer {news.Version} is available. Open the Help menu to update.");
+            }
+            catch (Exception ex) when (!check.IsCancellationRequested)
+            {
+                // Offline or GitHub unavailable: automatic checks try again later.
+                answer = UpdateNotice.CheckFailed(ex);
+            }
+
+            updateCheck = null;
+            if (!updateCheckAsked) return;
+            await UntilRestoredAsync();
+            updateCheckAsked = false;
+            ShowUpdateWindow(answer, agree: DownloadUpdate);
+        }
+        catch (OperationCanceledException) when (check.IsCancellationRequested) { }
+        finally
+        {
+            if (updateCheck == check) updateCheck = null;
+        }
+    }
+
+    /// <summary>Most checks answer at once; a slow one says that it is running and can be canceled.</summary>
+    async void ShowCheckingSoon()
+    {
+        await Task.Delay(500);
+        if (updateCheckAsked && updateCheck is { } check && !IsDisposed && updateDialog is null && WindowState != FormWindowState.Minimized)
+            ShowUpdateWindow(UpdateNotice.Checking(), dismiss: () =>
+            {
+                updateCheckAsked = false;
+                if (updateCheck != check) return;
+                updateCheck = null;
+                check.Cancel();
+            });
     }
 
     async void OnUpdateClick()
     {
-        if (updateBusy) return;
-        if (availableUpdate is null) await CheckForUpdateAsync(manual: true);
-        else await InstallUpdateAsync();
+        if (updateDialog is { } open) open.Activate();
+        else if (updateDownload is { } download && availableUpdate is { } coming)
+            ShowUpdateWindow(UpdateNotice.Downloading(coming, updateDownloaded), other: () =>
+            {
+                if (updateDownload == download) download.Cancel();
+            });
+        else if (pendingUpdateSetup is not null) AskToInstall();
+        else if (availableUpdate is { } update) ShowUpdateWindow(UpdateNotice.Available(update, updateSource.CurrentVersion), agree: DownloadUpdate);
+        else await CheckForUpdateAsync(manual: true);
     }
 
-    async Task InstallUpdateAsync()
+    async void DownloadUpdate()
     {
-        if (availableUpdate is not { } update || updateBusy) return;
-        if (exporting)
-        {
-            SetStatus("Finish or cancel the export before updating.", StatusKind.Error);
-            return;
-        }
-
-        if (pendingUpdateSetup != null)
-        {
-            // Already downloaded while an export ran.
-            Close();
-            return;
-        }
-
-        var size = update.Size > 0 ? $" ({update.Size / 1048576.0:N0} MB)" : "";
-        var reopen = input is null ? "" : " with this video";
-        if (MessageBox.Show(this,
-                $"VideoTrimmer {update.Version} is available. You have {UpdateService.CurrentVersion}.\n\nDownload it{size} and install it now? VideoTrimmer will close, Windows will ask for permission to install, and VideoTrimmer will open again{reopen} when the update is done. Your segments are not kept.",
-                "Update VideoTrimmer", MessageBoxButtons.OKCancel, MessageBoxIcon.Information, "Update") != DialogResult.OK) return;
-
-        updateBusy = true;
+        if (availableUpdate is not { } update || updateDownload is not null || pendingUpdateSetup is not null) return;
+        using var download = CancellationTokenSource.CreateLinkedTokenSource(updateLifetime.Token);
+        updateDownload = download;
+        updateDownloaded = 0;
         try
         {
-            var progress = new Progress<double>(p =>
+            Exception? failure = null;
+            try
             {
-                updateLabel = $"Downloading… {p:P0}";
-                if (!exporting && !IsDisposed) SetStatus($"Downloading the update… {p:P0}", StatusKind.Busy);
-            });
-            pendingUpdateSetup = await UpdateService.DownloadAsync(update, progress, updateLifetime.Token);
-            pendingUpdateVersion = update.Version;
-            if (exporting)
-            {
-                // An export started during the download; install when the user clicks again.
-                updateLabel = "Install update";
-                return;
+                var progress = new Progress<double>(done =>
+                {
+                    // The last report can arrive after the download has ended.
+                    if (updateDownload != download || IsDisposed) return;
+                    // The installer comes in small pieces; only a whole percent is worth showing.
+                    if ((int)(done * 100) == (int)(updateDownloaded * 100)) return;
+                    updateDownloaded = done;
+                    ShowUpdateStatus($"Downloading the update… {done:P0}");
+                    updateDialog?.Display(UpdateNotice.Downloading(update, done));
+                });
+                pendingUpdateSetup = await updateSource.Download(update, progress, download.Token);
+                pendingUpdateVersion = update.Version;
             }
+            catch (Exception ex) when (!download.IsCancellationRequested) { failure = ex; }
 
-            updateLabel = "Installing…";
-            // OnFormClosed hands the installer to the helper once the window is gone.
+            updateDownload = null;
+            ShowUpdateStatus(null);
+            await UntilRestoredAsync();
+            if (failure is not null) ShowUpdateWindow(UpdateNotice.DownloadFailed(update, failure));
+            // An export goes on undisturbed, unless the person is looking at the download.
+            else if (exporting && updateDialog is null) AskToInstallAfterExport();
+            else AskToInstall();
+        }
+        catch (OperationCanceledException) when (download.IsCancellationRequested)
+        {
+            updateDownload = null;
+            ShowUpdateStatus(null);
+        }
+    }
+
+    void AskToInstall()
+    {
+        if (exporting) AskToInstallAfterExport();
+        ShowUpdateWindow(UpdateNotice.Ready(pendingUpdateVersion ?? "", input is not null, exporting), agree: () =>
+        {
+            // OnFormClosed hands the installer to the helper once the window is gone. If the window stays open after all,
+            // to keep unsaved segments, closing it later installs nothing.
+            installPendingUpdate = true;
             Close();
-        }
-        catch (OperationCanceledException) when (updateLifetime.IsCancellationRequested) { }
-        catch (Exception ex)
+            installPendingUpdate = false;
+        });
+    }
+
+    async void AskToInstallAfterExport()
+    {
+        if (installQuestionWaits) return;
+        installQuestionWaits = true;
+        try
         {
-            pendingUpdateSetup = null;
-            ShowVersion();
-            SetStatus("The update couldn't be downloaded: " + ex.Message, StatusKind.Error);
+            while (exporting) await Task.Delay(250, updateLifetime.Token);
+            await UntilRestoredAsync();
         }
-        finally
-        {
-            updateBusy = false;
-        }
+        catch (OperationCanceledException) { return; }
+        finally { installQuestionWaits = false; }
+        AskToInstall();
     }
 
     /// <summary>Called as the window closes: hands a downloaded update to the installer helper.</summary>
     void LaunchPendingUpdate()
     {
-        if (pendingUpdateSetup == null) return;
+        if (!installPendingUpdate || pendingUpdateSetup is null) return;
         try
         {
-            UpdateService.LaunchInstallerAfterExit(pendingUpdateSetup, pendingUpdateVersion ?? "", input);
+            updateSource.Install(pendingUpdateSetup, pendingUpdateVersion ?? "", input);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"The update couldn't be started: {ex.Message}\n\nRun {pendingUpdateSetup} to install it.", "VideoTrimmer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            // The main window is gone, so this one stands alone.
+            using var dialog = new UpdateDialog(UpdateNotice.StartFailed(pendingUpdateSetup, ex), updateSource.OpenLink)
+            {
+                StartPosition = FormStartPosition.CenterScreen, ShowInTaskbar = true, Opacity = Opacity,
+            };
+            dialog.ShowDialog();
         }
     }
 }

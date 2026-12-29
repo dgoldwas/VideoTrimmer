@@ -148,7 +148,7 @@ Installed Warm Butter apps share two things instead of each carrying a copy:
 
 The portable zip (`VideoTrimmer-<version>-win-x64.zip`) needs neither: it carries its own .NET runtime and FFmpeg in `tools\`.
 
-Choose **Help → Check for updates** to check GitHub for a newer release. VideoTrimmer also checks shortly after it starts and every six hours. When an update exists, **Help** gets a dot and the menu item changes to **Update to …**. Choose whether to download the installer, check it against GitHub's SHA-256, close VideoTrimmer, install through a Windows permission prompt, and reopen with the same video. **About VideoTrimmer** in the same menu shows the running version.
+Choose **Help → Check for updates** to check GitHub for a newer release. VideoTrimmer also checks shortly after it starts and every six hours. The answer appears in a window of its own; the checks VideoTrimmer does by itself stay quiet unless there is news. When an update exists, **Help** gets a dot and the menu item changes to **Update to …**. **Download and install** downloads the installer while you keep working and checks it against GitHub's SHA-256. VideoTrimmer then asks before it closes, installs through a Windows permission prompt, and reopens with the same video; **Later** leaves it ready under **Help → Install update** until VideoTrimmer closes. **About VideoTrimmer** in the same menu shows the running version.
 
 The check reads this public repository's releases anonymously. When `VIDEOTRIMMER_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or a GitHub CLI sign-in is available it is used too, which raises GitHub's rate limit.
 
@@ -212,7 +212,7 @@ The audio waveform under the filmstrip is turned off for now (`WaveformEnabled` 
   - `ExportModeCopy.cs`, `ExactExportOptions.cs`, `OutputFormat.cs`: export-mode copy, presets, and output containers.
   - `TimeMath.cs`, `FfmpegRunner.cs`, `MediaProbe.cs`, `StillCapture.cs`, `FilmstripService.cs`, `ExportService.cs`: frame math, FFmpeg helpers, probe, stills, filmstrip, and export plans.
   - `CutList.cs`, `AudioWaveform.cs`, `EditPlayer.cs`: multi-cut segments, the waveform, and playback of the edit.
-  - `UpdateService.cs`, `MainForm.Updates.cs`: GitHub release checks and the self-update flow.
+  - `UpdateService.cs`, `UpdateDialog.cs`, `MainForm.Updates.cs`, `MainForm.UpdatesCheck.cs`: GitHub release checks and the self-update flow.
 - `tests\`: the export verification harness and the version rule checks.
 - `build.ps1`, `build-installer.ps1`, `version-rules.ps1`, `prune-installers.ps1`, `installer\VideoTrimmer.iss`, `assets\`: release build, installer, and icon.
 - `docs\`: screenshots, export performance notes, and the sales sheet.

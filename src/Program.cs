@@ -25,6 +25,7 @@ internal static class Program
                 .Concat(WindowPlaces.SelfCheck())
                 .Concat(Menus.SelfCheck())
                 .Concat(MainForm.TopBarSelfCheck())
+                .Concat(MainForm.UpdateSelfCheck())
                 .Concat(MessageBox.SelfCheck())
                 .Concat(PreferencesDialog.SelfCheck())
                 .Concat(Toast.SelfCheck())

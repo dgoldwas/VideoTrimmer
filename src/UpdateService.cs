@@ -9,10 +9,28 @@ namespace VideoTrimmer;
 /// <summary>A newer VideoTrimmer release on GitHub and the installer asset that delivers it.</summary>
 sealed record AvailableUpdate(string Version, string Title, string ReleaseUrl, string AssetName, string AssetApiUrl, long Size, string? Sha256);
 
+/// <summary>What a check found: the newer release, or null, and the page of the latest release either way.</summary>
+sealed record ReleaseCheck(AvailableUpdate? Update, string LatestUrl);
+
+/// <summary>
+/// Where the window gets updates from, and what it does with them outside itself. The self-check and pictures use one that
+/// stays on this PC and installs nothing.
+/// </summary>
+sealed class UpdateSource
+{
+    public string CurrentVersion { get; init; } = UpdateService.CurrentVersion;
+    public Func<CancellationToken, Task<ReleaseCheck>> Check { get; init; } = UpdateService.CheckAsync;
+    public Func<AvailableUpdate, IProgress<double>?, CancellationToken, Task<string>> Download { get; init; } = UpdateService.DownloadAsync;
+    /// <summary>Takes the installer, its version and the video to open again.</summary>
+    public Action<string, string, string?> Install { get; init; } = UpdateService.LaunchInstallerAfterExit;
+    public Action<string> OpenLink { get; init; } = link => Process.Start(new ProcessStartInfo(link) { UseShellExecute = true })?.Dispose();
+}
+
 /// <summary>Finds newer releases of VideoTrimmer on GitHub and installs them.</summary>
 static class UpdateService
 {
     public const string Repository = "dgoldwas/VideoTrimmer";
+    public const string Releases = "https://github.com/" + Repository + "/releases";
     static readonly HttpClient http = CreateClient();
 
     static HttpClient CreateClient()
@@ -72,16 +90,22 @@ static class UpdateService
     public static bool IsNewer(string candidate, string current) =>
         Version.TryParse(candidate, out var a) && (!Version.TryParse(current, out var b) || a > b);
 
-    /// <summary>Asks GitHub for the latest release. Returns null when there is nothing newer.</summary>
-    public static async Task<AvailableUpdate?> CheckAsync(CancellationToken cancellation)
+    /// <summary>Asks GitHub for the latest release.</summary>
+    public static async Task<ReleaseCheck> CheckAsync(CancellationToken cancellation)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/releases/latest");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         await AuthorizeAsync(request, cancellation);
         using var response = await http.SendAsync(request, cancellation);
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
         response.EnsureSuccessStatusCode();
-        return ParseLatestRelease(await response.Content.ReadAsStringAsync(cancellation), CurrentVersion);
+        return ParseCheck(await response.Content.ReadAsStringAsync(cancellation), CurrentVersion);
+    }
+
+    static ReleaseCheck ParseCheck(string json, string currentVersion)
+    {
+        using var document = JsonDocument.Parse(json);
+        return new ReleaseCheck(ParseLatestRelease(json, currentVersion),
+            document.RootElement.TryGetProperty("html_url", out var html) ? html.GetString() ?? "" : "");
     }
 
     /// <summary>Downloads the installer, checks it against GitHub's SHA-256 and returns its path.</summary>
@@ -236,6 +260,7 @@ static class UpdateService
         var found = ParseLatestRelease(release, "2026.11.09.01");
         Expect(found is { Version: "2026.12.01.01", AssetApiUrl: "https://api/asset/2", Size: 42, Sha256: "abcd" }, "parse setup asset");
         Expect(ParseLatestRelease(release, "2026.12.01.01") is null, "no update when current");
+        Expect(ParseCheck(release, "2026.12.01.01") is { Update: null, LatestUrl: "https://example/r" }, "the latest release's page is known when current");
         var unpadded = ParseLatestRelease(release.Replace("2026.12.01.01", "2026.12.29.1"), "2026.12.28.01");
         Expect(unpadded is { Version: "2026.12.29.1", AssetName: "VideoTrimmer-2026.12.29.1-Setup.exe" }, "a padded copy finds an unpadded release");
         try

@@ -14,6 +14,11 @@ foreach ($bad in '2026.12.29.01', '2026.12.29.010', '2026.12.29.0', '2026.12.29'
   Expect $false "refuses '$bad'" { Assert-VersionFormat $bad }
 }
 $tags = 'v2026.12.02.02', 'v2026.12.28.01', 'nightly'
+foreach ($released in '2026.12.28.01', '2026.12.02.02') { Expect $true "builds the released $released" { Assert-BuildVersion $released $tags } }
+Expect $true 'builds the released .1' { Assert-BuildVersion '2026.12.29.1' @('v2026.12.29.1') }
+Expect $true 'builds a new .2' { Assert-BuildVersion '2026.12.28.2' $tags }
+Expect $true 'builds without tags' { Assert-BuildVersion '2026.12.28.01' @() }
+foreach ($bad in '2026.12.29.01', '2026.12.28.02', '2026.12.29', '2026.12.28.1', '2026.12.29.0') { Expect $false "does not build a new $bad" { Assert-BuildVersion $bad $tags } }
 Expect $true 'a new day starts at .1' { Assert-NextVersion '2026.12.29.1' $tags }
 Expect $false 'a new day cannot start at .2' { Assert-NextVersion '2026.12.29.2' $tags }
 Expect $true '.01 is followed by .2' { Assert-NextVersion '2026.12.28.2' $tags }

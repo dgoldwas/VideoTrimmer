@@ -172,7 +172,7 @@ The project targets `net8.0-windows` and requires Windows Forms. The portable fo
 
 ## Releases
 
-The project's `<Version>` is the only place the version is set. It is YYYY.MM.DD.#: the release date, then that day's release count, starting at 1 and never padded (`2026.12.29.1`, then `.2`, … `.10`). The build refuses anything else, and `-Release` also refuses a version that isn't the next one after the releases on GitHub. Releases up to 2026.12.28.01 used two digits; they keep their names, and a further release on such a day counts on from them (`.01`, then `.2`). `tests\VersionRules.ps1` checks these rules. Bump the version, then:
+The project's `<Version>` is the only place the version is set. It is YYYY.MM.DD.#: the release date, then that day's release count, starting at 1 and never padded (`2026.12.29.1`, then `.2`, … `.10`). The build refuses a new version in any other form or one that repeats a release, and `-Release` refuses a version that isn't the next one after the releases on GitHub. A version that is already released can always be built again. Releases up to 2026.12.28.01 used two digits; they keep their names, and a further release on such a day counts on from them (`.01`, then `.2`). `tests\VersionRules.ps1` checks these rules. Bump the version, then:
 
 ```powershell
 .\build-installer.ps1            # publish, stage FFmpeg, build artifacts\VideoTrimmer-<version>-Setup.exe

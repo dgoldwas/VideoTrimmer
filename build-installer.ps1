@@ -27,7 +27,7 @@ $built = @{}
 }
 if ($LASTEXITCODE -ne 0 -or $built.Count -ne 3) { throw 'Publish failed' }
 $version = Get-Content -LiteralPath (Join-Path $built.Payload 'VERSION.txt') -Raw
-Assert-VersionFormat $version
+if ($version -notmatch '^\d{4}\.\d{2}\.\d{2}\.\d+$') { throw "Unexpected version '$version'." }
 & $Compiler "/DAppVersion=$version" "/DPayloadRoot=$($built.Payload)" "/DFfmpegRoot=$($built.SharedFfmpeg)" (Join-Path $PSScriptRoot 'installer\VideoTrimmer.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
 $setup = Join-Path $PSScriptRoot "artifacts\VideoTrimmer-$version-Setup.exe"

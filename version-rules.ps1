@@ -9,6 +9,18 @@ function Assert-VersionFormat([string]$version) {
   }
 }
 
+# Throws unless $version can be built. Between releases that is the version already released, which can be a padded one, so
+# only a new version has to be in today's format. It must not repeat one of the $tags either: .1 is the same as .01.
+function Assert-BuildVersion([string]$version, [string[]]$tags) {
+  if ($version -match '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.0[1-9]\z' -and [version]$version -le [version]'2026.12.28.1') { return }
+  Assert-VersionFormat $version
+  foreach ($tag in $tags) {
+    if ($tag -match '^v([0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+)$' -and $Matches[1] -ne $version -and [version]$Matches[1] -eq [version]$version) {
+      throw "Version $version repeats the released $tag. Use the next number for that day."
+    }
+  }
+}
+
 # Throws unless $version is the next one after the released $tags: later than all of them, and counting on from the
 # same day's releases, padded or not (.01 is followed by .2).
 function Assert-NextVersion([string]$version, [string[]]$tags) {

@@ -5,7 +5,10 @@ $projectRoot = $PSScriptRoot
 $project = Join-Path $projectRoot 'VideoTrimmer.csproj'
 $version = ([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 . (Join-Path $projectRoot 'version-rules.ps1')
-Assert-VersionFormat $version
+$tags = @()
+# Without Git, or outside a repository, only the format is checked.
+if (Test-Path -LiteralPath (Join-Path $projectRoot '.git')) { try { $tags = @(& git -C $projectRoot tag --list 'v*') } catch { } }
+Assert-BuildVersion $version $tags
 
 # This builds three things:
 # - artifacts\VideoTrimmer-<version>-win-x64 (and its .zip with -Zip): the portable copy. It is self-contained and

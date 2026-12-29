@@ -52,5 +52,6 @@ if ($Release) {
   Write-Output "Released $tag."
 }
 
-# Keep only the newest installer on disk.
-& (Join-Path $PSScriptRoot 'prune-installers.ps1') -JustBuilt $setup
+# Keep only the newest installer on disk. The build, and any release, is done by now, so a problem here is only a warning.
+try { & (Join-Path $PSScriptRoot 'prune-installers.ps1') -JustBuilt $setup }
+catch { Write-Warning "Old installers were not removed: $($_.Exception.Message)" }

@@ -214,7 +214,7 @@ The audio waveform under the filmstrip is turned off for now (`WaveformEnabled` 
   - `CutList.cs`, `AudioWaveform.cs`, `EditPlayer.cs`: multi-cut segments, the waveform, and playback of the edit.
   - `UpdateService.cs`, `MainForm.Updates.cs`: GitHub release checks and the self-update flow.
 - `tests\`: the export verification harness and the version rule checks.
-- `build.ps1`, `build-installer.ps1`, `version-rules.ps1`, `installer\VideoTrimmer.iss`, `assets\`: release build, installer, and icon.
+- `build.ps1`, `build-installer.ps1`, `version-rules.ps1`, `prune-installers.ps1`, `installer\VideoTrimmer.iss`, `assets\`: release build, installer, and icon.
 - `docs\`: screenshots, export performance notes, and the sales sheet.
 - `tools/README.md`: notes about optional local FFmpeg executables.
 - `UPDATE.md`: changelog and packaging notes.

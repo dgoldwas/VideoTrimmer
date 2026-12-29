@@ -1,6 +1,6 @@
 # Keeps only the newest build of each kind of install file listed below; the build scripts run it after a successful build.
 #   -WhatIf      preview what would be removed
-#   -JustBuilt   a file that is always kept, even when it is an older version being rebuilt
+#   -JustBuilt   an install file whose version is always kept, with its zip and folder, even when an older one is rebuilt
 # Only versioned names directly inside the listed folders count. Published GitHub releases are not touched.
 [CmdletBinding(SupportsShouldProcess)]
 param([string]$JustBuilt)
@@ -11,7 +11,8 @@ $kinds = @(
     @{ Folder = 'artifacts'; Pattern = '^VideoTrimmer-(?<v>\d+(?:\.\d+){2,3})-win-x64\.zip$' }
     @{ Folder = 'artifacts'; Pattern = '^VideoTrimmer-(?<v>\d+(?:\.\d+){2,3})-win-x64$'; Directory = $true }
 )
-$justBuiltName = if ($JustBuilt) { Split-Path -Leaf $JustBuilt } else { '' }
+$justBuiltVersion = if ($JustBuilt) { [regex]::Match((Split-Path -Leaf $JustBuilt), '^VideoTrimmer-(?<v>\d+(?:\.\d+){2,3})-').Groups['v'].Value } else { '' }
+if ($JustBuilt -and !$justBuiltVersion) { throw "Not a versioned install file: $JustBuilt" }
 foreach ($kind in $kinds) {
     $folder = Get-Item -LiteralPath (Join-Path $root $kind.Folder) -Force -ErrorAction SilentlyContinue
     if (!$folder) { continue }
@@ -19,10 +20,10 @@ foreach ($kind in $kinds) {
     $builds = @(foreach ($item in Get-ChildItem -LiteralPath $folder.FullName -Force) {
         if ($item.PSIsContainer -ne [bool]$kind.Directory -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
         $match = [regex]::Match($item.Name, $kind.Pattern)
-        if ($match.Success) { [pscustomobject]@{ Item = $item; Version = [version]$match.Groups['v'].Value } }
+        if ($match.Success) { [pscustomobject]@{ Item = $item; Version = [version]$match.Groups['v'].Value; Name = $match.Groups['v'].Value } }
     })
     foreach ($old in $builds | Sort-Object Version -Descending | Select-Object -Skip 1) {
-        if ($old.Item.Name -eq $justBuiltName) { continue }
+        if ($old.Name -eq $justBuiltVersion) { continue }
         if (!$PSCmdlet.ShouldProcess($old.Item.FullName, 'Remove old build')) { continue }
         # A file in use must not fail the build; the next run removes it.
         try {

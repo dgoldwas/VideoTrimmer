@@ -37,7 +37,7 @@ ChangesAssociations=yes
 [InstallDelete]
 ; Releases before the WarmButter folder installed to Program Files\VideoTrimmer. Remove that copy when upgrading.
 Type: filesandordirs; Name: "{autopf}\VideoTrimmer"
-; Releases up to 2026.12.02.02 put the Start menu shortcut at the top level. It now lives in the WarmButter folder.
+; Releases up to 2026.12.28.01 put the Start menu shortcut at the top level. It now lives in the WarmButter folder.
 Type: files; Name: "{autoprograms}\VideoTrimmer.lnk"
 ; Releases up to 2026.12.02.01 were self-contained: the whole .NET runtime (about 240 DLLs and createdump.exe) sat
 ; beside VideoTrimmer.exe, with FFmpeg in tools\. VideoTrimmer now runs on the shared .NET 8 Desktop Runtime and

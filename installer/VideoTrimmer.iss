@@ -19,7 +19,7 @@ AppPublisher=VideoTrimmer
 AppUpdatesURL=https://github.com/dgoldwas/VideoTrimmer/releases
 DefaultDirName={autopf}\WarmButter\VideoTrimmer
 UsePreviousAppDir=no
-DefaultGroupName=VideoTrimmer
+DefaultGroupName=WarmButter
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
@@ -37,6 +37,8 @@ ChangesAssociations=yes
 [InstallDelete]
 ; Releases before the WarmButter folder installed to Program Files\VideoTrimmer. Remove that copy when upgrading.
 Type: filesandordirs; Name: "{autopf}\VideoTrimmer"
+; Releases up to 2026.12.02.02 put the Start menu shortcut at the top level. It now lives in the WarmButter folder.
+Type: files; Name: "{autoprograms}\VideoTrimmer.lnk"
 ; Releases up to 2026.12.02.01 were self-contained: the whole .NET runtime (about 240 DLLs and createdump.exe) sat
 ; beside VideoTrimmer.exe, with FFmpeg in tools\. VideoTrimmer now runs on the shared .NET 8 Desktop Runtime and
 ; the shared FFmpeg, so clear those out. The app's own DLLs are installed again below. Nothing else lives in this
@@ -58,9 +60,11 @@ Source: "{#FfmpegRoot}\*"; DestDir: "{autopf}\WarmButter\_Common\FFmpeg\{#Ffmpeg
 Type: dirifempty; Name: "{autopf}\WarmButter\_Common\FFmpeg\{#FfmpegBuild}"
 Type: dirifempty; Name: "{autopf}\WarmButter\_Common\FFmpeg"
 Type: dirifempty; Name: "{autopf}\WarmButter\_Common"
+; The Start menu folder is shared with the other Warm Butter apps, so it goes only once the last shortcut is gone.
+Type: dirifempty; Name: "{autoprograms}\WarmButter"
 
 [Icons]
-Name: "{autoprograms}\VideoTrimmer"; Filename: "{app}\VideoTrimmer.exe"
+Name: "{autoprograms}\WarmButter\VideoTrimmer"; Filename: "{app}\VideoTrimmer.exe"
 Name: "{autodesktop}\VideoTrimmer"; Filename: "{app}\VideoTrimmer.exe"; Tasks: desktopicon
 
 [Tasks]

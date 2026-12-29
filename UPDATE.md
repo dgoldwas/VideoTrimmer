@@ -1,5 +1,9 @@
 # Updates
 
+## Unreleased
+
+- The Start menu shortcut is now in a **WarmButter** folder, alongside the other Warm Butter apps. Updating removes the old top-level shortcut.
+
 ## 2026-12-28 (2026.12.28.01)
 
 - **Settings is now Preferences** (**Edit** menu or `Ctrl+,`), with its sections down the left side as in WB Tunes. **OK** or `Enter` keeps the changes; **Cancel** or `Esc` puts the saved look back.

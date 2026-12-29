@@ -51,3 +51,6 @@ if ($Release) {
   if ($LASTEXITCODE -ne 0) { throw "Creating GitHub release $tag failed." }
   Write-Output "Released $tag."
 }
+
+# Keep only the newest installer on disk.
+& (Join-Path $PSScriptRoot 'prune-installers.ps1') -JustBuilt $setup

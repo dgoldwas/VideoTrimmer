@@ -27,4 +27,7 @@
   <ItemGroup>
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PlacementFiles" />
+  </ItemGroup>
 </Project>

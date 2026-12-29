@@ -148,33 +148,54 @@ sealed class WindowPlaces(string path)
     /// <summary>The window's saved place, or null when there is none or it is damaged. Damage to one window's place leaves the others.</summary>
     public WindowPlace? Find(string window)
     {
-        try
+        for (int attempt = 0; ; attempt++)
         {
-            return Read().TryGetValue(window, out var saved) && saved.Deserialize<WindowPlace>() is { Valid: true } place ? place : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return null;
+            try
+            {
+                return Read().TryGetValue(window, out var saved) && saved.Deserialize<WindowPlace>() is { Valid: true } place ? place : null;
+            }
+            catch (Exception e) when (attempt < 9 && e is IOException or UnauthorizedAccessException)
+            {
+                System.Threading.Thread.Sleep(20);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                return null;
+            }
         }
     }
 
     /// <summary>Returns false when the file can't be written; the next move or close tries again.</summary>
     public bool Save(string window, WindowPlace place)
     {
+        lock (Gate) return SaveLocked(window, place);
+    }
+
+    static readonly object Gate = new();
+
+    bool SaveLocked(string window, WindowPlace place)
+    {
         var temporary = $"{path}.{Environment.ProcessId}.tmp";
-        try
+        for (int attempt = 0; ; attempt++)
         {
-            var all = Read();
-            all[window] = JsonSerializer.SerializeToElement(place);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(temporary, JsonSerializer.Serialize(all, Options));
-            File.Move(temporary, path, overwrite: true);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            try { File.Delete(temporary); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            return false;
+            try
+            {
+                var all = Read();
+                all[window] = JsonSerializer.SerializeToElement(place);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(temporary, JsonSerializer.Serialize(all, Options));
+                File.Move(temporary, path, overwrite: true);
+                return true;
+            }
+            catch (Exception e) when (attempt < 9 && e is IOException or UnauthorizedAccessException)
+            {
+                System.Threading.Thread.Sleep(20);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                try { File.Delete(temporary); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                return false;
+            }
         }
     }
 

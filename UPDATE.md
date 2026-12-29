@@ -1,10 +1,12 @@
 # Updates
 
-## Unreleased
+## 2026-12-28 (2026.12.28.2)
 
 - The Start menu shortcut is now in a **WarmButter** folder, alongside the other Warm Butter apps. Updating removes the old top-level shortcut.
 - **New title bar, matching WB Tunes and Spreadshot.** It has two rows: the app's name, the open project and video, their details, **Open**, a Preferences gear and the window buttons in the first, and the **File**, **Edit** and **Help** menus in the second. The picture is 16 pixels shorter at the smallest window size, which hasn't changed.
 - Fixed the arrow keys moving the playhead, instead of moving between the menus, after `Alt` was pressed with a video open.
+- Versions are now numbered YYYY.MM.DD.#, without a zero in front of the day's count. The update check reads both forms.
+- Packaging: each successful build removes older Setup files, portable zips and portable folders from `artifacts`. Published releases and installed copies are not touched.
 
 ## 2026-12-28 (2026.12.28.01)
 

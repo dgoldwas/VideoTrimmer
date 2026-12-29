@@ -10,6 +10,14 @@ param(
 $ErrorActionPreference = 'Stop'
 if (!(Test-Path -LiteralPath $Compiler)) { throw "Inno Setup compiler not found: $Compiler" }
 if ($Release -and (& git -C $PSScriptRoot status --porcelain)) { throw 'Commit your changes before releasing, so the release tag matches the build.' }
+. (Join-Path $PSScriptRoot 'version-rules.ps1')
+if ($Release) {
+  # Before the long build: the version must be the next one after what is on GitHub.
+  $next = ([xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VideoTrimmer.csproj') -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+  $remoteTags = @(& git ls-remote --tags --refs https://github.com/dgoldwas/VideoTrimmer.git)
+  if ($LASTEXITCODE -ne 0) { throw 'The released versions could not be read from GitHub.' }
+  Assert-NextVersion $next @($remoteTags | ForEach-Object { ($_ -split 'refs/tags/')[-1] })
+}
 # build.ps1 publishes and checks the portable copy and the installer payload, stages the shared FFmpeg,
 # and names the three folders in its last lines.
 $built = @{}
@@ -19,7 +27,7 @@ $built = @{}
 }
 if ($LASTEXITCODE -ne 0 -or $built.Count -ne 3) { throw 'Publish failed' }
 $version = Get-Content -LiteralPath (Join-Path $built.Payload 'VERSION.txt') -Raw
-if ($version -notmatch '^\d{4}\.\d{2}\.\d{2}\.\d{2}$') { throw "Unexpected version '$version'." }
+Assert-VersionFormat $version
 & $Compiler "/DAppVersion=$version" "/DPayloadRoot=$($built.Payload)" "/DFfmpegRoot=$($built.SharedFfmpeg)" (Join-Path $PSScriptRoot 'installer\VideoTrimmer.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
 $setup = Join-Path $PSScriptRoot "artifacts\VideoTrimmer-$version-Setup.exe"

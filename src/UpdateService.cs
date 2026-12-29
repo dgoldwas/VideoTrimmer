@@ -23,7 +23,7 @@ static class UpdateService
         return client;
     }
 
-    /// <summary>The running build's YYYY.MM.DD.## version.</summary>
+    /// <summary>The running build's YYYY.MM.DD.# version.</summary>
     public static string CurrentVersion => typeof(UpdateService).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0.0";
 
@@ -65,7 +65,10 @@ static class UpdateService
         throw new InvalidDataException($"Release {version} has no installer.");
     }
 
-    /// <summary>Compares YYYY.MM.DD.## versions numerically, so 2026.11.09.10 is newer than 2026.11.09.09.</summary>
+    /// <summary>
+    /// Compares YYYY.MM.DD.# versions numerically, so .10 is newer than .9. Older releases padded the day's count (.01, the
+    /// same as .1) or had none, which is older than any count.
+    /// </summary>
     public static bool IsNewer(string candidate, string current) =>
         Version.TryParse(candidate, out var a) && (!Version.TryParse(current, out var b) || a > b);
 
@@ -220,6 +223,11 @@ static class UpdateService
 
         Expect(IsNewer("2026.11.09.10", "2026.11.09.09"), "numeric version compare");
         Expect(!IsNewer("2026.11.09.01", "2026.11.09.01"), "same version is not newer");
+        Expect(IsNewer("2026.12.29.1", "2026.12.28.01"), "an unpadded version is newer than an older padded one");
+        Expect(IsNewer("2026.12.28.2", "2026.12.28.01") && !IsNewer("2026.12.28.01", "2026.12.28.2"), ".2 follows .01 on the same day");
+        Expect(IsNewer("2026.12.29.10", "2026.12.29.9") && !IsNewer("2026.12.29.9", "2026.12.29.10"), ".10 is newer than .9");
+        Expect(!IsNewer("2026.12.29.1", "2026.12.29.01") && !IsNewer("2026.12.29.01", "2026.12.29.1"), ".1 and .01 are the same version");
+        Expect(IsNewer("2026.12.29.1", "2026.12.29") && IsNewer("2026.12.29.1", "2026.12.28"), "a version without a count is older");
         Expect(IsNewer("2026.11.09.01", "0.0.0.0"), "any release beats an unversioned build");
         const string release = """
             {"tag_name":"v2026.12.01.01","name":"VideoTrimmer 2026.12.01.01","html_url":"https://example/r","draft":false,"prerelease":false,
@@ -228,6 +236,8 @@ static class UpdateService
         var found = ParseLatestRelease(release, "2026.11.09.01");
         Expect(found is { Version: "2026.12.01.01", AssetApiUrl: "https://api/asset/2", Size: 42, Sha256: "abcd" }, "parse setup asset");
         Expect(ParseLatestRelease(release, "2026.12.01.01") is null, "no update when current");
+        var unpadded = ParseLatestRelease(release.Replace("2026.12.01.01", "2026.12.29.1"), "2026.12.28.01");
+        Expect(unpadded is { Version: "2026.12.29.1", AssetName: "VideoTrimmer-2026.12.29.1-Setup.exe" }, "a padded copy finds an unpadded release");
         try
         {
             ParseLatestRelease("{\"tag_name\":\"v2026.12.01.01\",\"assets\":[]}", "2026.11.09.01");

@@ -8,7 +8,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>VideoTrimmer</AssemblyName>
     <RootNamespace>VideoTrimmer</RootNamespace>
-    <!-- The only place the version is set: YYYY.MM.DD.## (release date, then the build number for that day). -->
+    <!-- The only place the version is set: YYYY.MM.DD.# (release date, then that day's release count: 1, 2, ... 10, never padded). -->
     <Version>2026.12.28.01</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>VideoTrimmer</Product>

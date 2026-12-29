@@ -1,10 +1,11 @@
 param([switch]$Zip)
 $ErrorActionPreference = 'Stop'
 $projectRoot = $PSScriptRoot
-# The project's <Version> is the only place the version is set: YYYY.MM.DD.## (release date, then the build number for that day).
+# The project's <Version> is the only place the version is set: YYYY.MM.DD.# (release date, then that day's release count).
 $project = Join-Path $projectRoot 'VideoTrimmer.csproj'
 $version = ([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-if ($version -notmatch '^\d{4}\.\d{2}\.\d{2}\.\d{2}$') { throw "The version in $project must be YYYY.MM.DD.##; found '$version'." }
+. (Join-Path $projectRoot 'version-rules.ps1')
+Assert-VersionFormat $version
 
 # This builds three things:
 # - artifacts\VideoTrimmer-<version>-win-x64 (and its .zip with -Zip): the portable copy. It is self-contained and

@@ -317,7 +317,9 @@ public sealed partial class MainForm
     {
         if (input is null)
         {
-            topBar.FileName.Text = Text = "VideoTrimmer";
+            Text = "VideoTrimmer";
+            topBar.FileName.Text = "";
+            topBar.FileName.AccessibleName = null;
             tips.SetToolTip(topBar.FileName, null);
         }
         else
@@ -325,7 +327,8 @@ public sealed partial class MainForm
             var video = Path.GetFileName(input);
             var name = projectPath is null ? video : $"{Path.GetFileNameWithoutExtension(projectPath)} — {video}";
             var dirty = history.IsDirty;
-            topBar.FileName.Text = dirty ? name + "  •" : name;
+            topBar.FileName.Text = "— " + name + (dirty ? "  •" : "");
+            topBar.FileName.AccessibleName = dirty ? name + ", unsaved changes" : name;
             Text = name + " — VideoTrimmer";
             tips.SetToolTip(topBar.FileName, (projectPath is null ? input : projectPath + "\n" + input) + (dirty ? "\nUnsaved changes" : ""));
         }

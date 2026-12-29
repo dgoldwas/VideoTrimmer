@@ -490,15 +490,16 @@ public sealed partial class MainForm : Form
         try
         {
             var loaded = timeline.HasMedia;
-            var top = S(44);
+            var top = topBar.FullHeight;
             topBar.SetBounds(0, 0, ClientSize.Width, top);
             var bottom = ClientSize.Height - S(48);
             workStatus.SetBounds(0, bottom, ClientSize.Width, S(48));
+            // The menus leave their own space below them, so what follows starts right under the bar.
             var pad = S(12);
             var gap = S(10);
             if (!loaded)
             {
-                drop.SetBounds(pad, top + pad, Math.Max(10, ClientSize.Width - pad * 2), Math.Max(10, bottom - top - pad * 2));
+                drop.SetBounds(pad, top, Math.Max(10, ClientSize.Width - pad * 2), Math.Max(10, bottom - top - pad));
                 return;
             }
 
@@ -510,10 +511,10 @@ public sealed partial class MainForm : Form
             var timelineHeight = Math.Clamp((bottom - top) / 5, S(138), S(190));
             var timelineTop = bottom - pad - timelineHeight;
             var dockTop = timelineTop - gap - dockHeight;
-            previewHost.SetBounds(pad, top + pad, mainWidth, Math.Max(S(80), dockTop - gap - top - pad));
+            previewHost.SetBounds(pad, top, mainWidth, Math.Max(S(80), dockTop - gap - top));
             transport.SetBounds(pad, dockTop, mainWidth, dockHeight);
             timeline.SetBounds(pad, timelineTop, mainWidth, timelineHeight);
-            side.SetBounds(sideLeft, top + pad, sideWidth, Math.Max(S(200), bottom - pad - top - pad));
+            side.SetBounds(sideLeft, top, sideWidth, Math.Max(S(200), bottom - pad - top));
             side.PerformLayout();
             // The readout's room changed with the dock.
             UpdateReadout(timeline.PlayheadFrame);

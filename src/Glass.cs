@@ -245,7 +245,7 @@ static class FocusRing
     }
 }
 
-enum Icon { None, Previous, Play, Pause, Next, Split, Plus, Minus, More, Reset, Close, Chevron, Check, Minimize, Maximize, Restore }
+enum Icon { None, Previous, Play, Pause, Next, Split, Plus, Minus, More, Reset, Close, Chevron, Check }
 
 /// <summary>Line icons drawn on a 24-unit grid, so they stay crisp at any scale and take any color.</summary>
 static class Icons
@@ -311,16 +311,6 @@ static class Icons
                 break;
             case Icon.Check:
                 g.DrawLines(pen, new PointF[] { new(5, 12), new(10, 17), new(19, 7) });
-                break;
-            case Icon.Minimize:
-                g.DrawLine(pen, 6, 12, 18, 12);
-                break;
-            case Icon.Maximize:
-                g.DrawRectangle(pen, 6, 6, 12, 12);
-                break;
-            case Icon.Restore:
-                g.DrawRectangle(pen, 5, 9, 10, 10);
-                g.DrawLines(pen, new PointF[] { new(9, 5), new(19, 5), new(19, 15) });
                 break;
         }
 
@@ -408,13 +398,17 @@ static class WindowChrome
         return GetSystemMetricsForDpi(33, dpi) + GetSystemMetricsForDpi(92, dpi); // SM_CYSIZEFRAME + SM_CXPADDEDBORDER
     }
 
+    /// <summary>True for a screen point, as a hit test gives it, on the strip along the window's top that resizes it.</summary>
+    public static bool OnTopEdge(Form? form, IntPtr lParam) =>
+        form is { IsHandleCreated: true } && !Maximized(form) && form.PointToClient(PointFrom(lParam)).Y < FrameThickness(form);
+
     public static Point PointFrom(IntPtr lParam)
     {
         var value = unchecked((int)(long)lParam);
         return new Point((short)(value & 0xFFFF), (short)((value >> 16) & 0xFFFF));
     }
 
-    static IntPtr LParam(Point point) => (IntPtr)((point.Y << 16) | (point.X & 0xFFFF));
+    public static IntPtr LParam(Point point) => (IntPtr)((point.Y << 16) | (point.X & 0xFFFF));
 
     /// <summary>Asks for <see cref="WM_NCMOUSELEAVE"/> once the pointer leaves the frame's non-client parts.</summary>
     public static void TrackFrameLeave(Form form)

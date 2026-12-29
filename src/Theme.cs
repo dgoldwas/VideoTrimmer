@@ -93,8 +93,13 @@ static class Theme
     public static Color TabSelected { get; private set; }
     /// <summary>The bar beside the selected side tab: the accent, or near-black on light, where a pale accent would vanish.</summary>
     public static Color SelectionMark { get; private set; }
-    /// <summary>An open menu's name in the menu bar.</summary>
-    public static Color MenuBarPressed { get; private set; }
+    /// <summary>A menu's name in the menu bar while the pointer is on it or it is open.</summary>
+    public static Color MenuBarHover { get; private set; }
+    /// <summary>The chip behind the app's name in the top bar, the same see-through dark in both themes.</summary>
+    public static readonly Color NameChip = Color.FromArgb(0xB8, 13, 15, 19);
+    public static readonly Color NameText = Color.FromArgb(242, 244, 248);
+    /// <summary>The bold half of the app's name. Its chip is dark in both themes, so it takes the accent meant for dark.</summary>
+    public static Color NameAccent => CurrentTint.Dark;
     /// <summary>How strongly the backdrop takes the frame's color: less on the light base, where a tint shows more.</summary>
     public static float BackdropStrength { get; private set; }
 
@@ -188,7 +193,7 @@ static class Theme
             TabHover = Color.FromArgb(15, 255, 255, 255);
             TabSelected = Color.FromArgb(23, 255, 255, 255);
             SelectionMark = AccentInk;
-            MenuBarPressed = Color.FromArgb(56, 0, 0, 0);
+            MenuBarHover = Color.FromArgb(28, 255, 255, 255);
         }
         else
         {
@@ -230,7 +235,7 @@ static class Theme
             TabHover = Color.FromArgb(13, 0, 0, 0);
             TabSelected = Color.FromArgb(18, 0, 0, 0);
             SelectionMark = Text;
-            MenuBarPressed = Color.FromArgb(36, 0, 0, 0);
+            MenuBarHover = Color.FromArgb(18, 0, 0, 0);
         }
     }
 
@@ -273,6 +278,8 @@ static class Theme
                 var name = $"{candidate.Name} ({(theme ? "dark" : "light")})";
                 if (Contrast(OnAccent, Accent) < 4.5) errors.Add($"{name}: labels on the accent are below 4.5:1");
                 if (Contrast(AccentInk, Base) < 3) errors.Add($"{name}: the accent's lines are below 3:1 on the window");
+                var chip = Mix(Base, Alpha(NameChip, 255), NameChip.A / 255f);
+                if (Contrast(NameAccent, chip) < 3 || Contrast(NameText, chip) < 4.5) errors.Add($"{name}: the app's name is hard to read on its chip");
             }
 
             if (Contrast(Text, Base) < 7 || Contrast(Muted, Base) < 4.5) errors.Add($"{(theme ? "dark" : "light")}: text contrast is too low");
@@ -288,11 +295,18 @@ static class Theme
     static readonly HashSet<string> installed = Installed();
     static readonly string mono = installed.Contains("Cascadia Mono") ? "Cascadia Mono" : "Consolas";
     static readonly string strong = installed.Contains("Segoe UI Semibold") ? "Segoe UI Semibold" : "Segoe UI";
+    static readonly string barText = installed.Contains("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI";
+    static readonly string barLight = new[] { "Segoe UI Variable Text Light", "Segoe UI Light" }.FirstOrDefault(installed.Contains) ?? "Segoe UI";
 
     /// <summary>Bold maps to Segoe UI Semibold, which reads calmer than the full bold on a dark window.</summary>
     public static Font Ui(float size, FontStyle style = FontStyle.Regular) => style == FontStyle.Bold
         ? Get(strong, size, strong == "Segoe UI" ? FontStyle.Bold : FontStyle.Regular)
         : Get("Segoe UI", size, style);
+
+    /// <summary>The top bar's text: 13 px by default, with a true bold and light for the app's name.</summary>
+    public static Font Bar(float size = 9.75f, FontStyle style = FontStyle.Regular) => Get(barText, size, style);
+
+    public static Font BarLight(float size) => Get(barLight, size, FontStyle.Regular);
 
     /// <summary>Windows' own icon font, for the icons WB Tunes also uses: side tabs, dialogs and toasts.</summary>
     public static Font Glyph(float size) => Get(installed.Contains("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets", size, FontStyle.Regular);

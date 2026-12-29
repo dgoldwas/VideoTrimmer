@@ -36,9 +36,12 @@ abstract class GlassControl : Control, IFocusRinged
     /// </summary>
     public bool PartOfCaption { get; set; }
 
+    /// <summary>For a control at the window's top edge: the strip that resizes the window still does so over it.</summary>
+    public bool SharesTopEdge { get; set; }
+
     protected override void WndProc(ref Message m)
     {
-        if (PartOfCaption && m.Msg == WindowChrome.WM_NCHITTEST)
+        if (m.Msg == WindowChrome.WM_NCHITTEST && (PartOfCaption || SharesTopEdge && WindowChrome.OnTopEdge(FindForm(), m.LParam)))
         {
             m.Result = WindowChrome.HTTRANSPARENT;
             return;
@@ -145,6 +148,10 @@ sealed class GlassButton : GlassControl, IButtonControl
 
     public ButtonKind Kind { get; set; } = ButtonKind.Glass;
     public Icon Icon { get; set; }
+    /// <summary>A character of Windows' icon font, which must be the button's <see cref="Control.Font"/>, instead of an icon.</summary>
+    public string? Glyph { get; set; }
+    /// <summary>Square corners, for the window buttons.</summary>
+    public bool Square { get; set; }
     /// <summary>A small key cap after the label, such as S for Split.</summary>
     public string? KeyHint { get; set; }
     /// <summary>Muted text after the label of a left-aligned button.</summary>
@@ -190,7 +197,7 @@ sealed class GlassButton : GlassControl, IButtonControl
     /// <summary>A left-aligned button that opens a menu is a dropdown.</summary>
     bool IsDropdown => AlignLeft && Chevron;
     /// <summary>Small buttons, up to 28 high, have a slightly tighter corner.</summary>
-    int Radius => S(IsDropdown || Height <= S(28) ? 7 : 8);
+    int Radius => Square ? 0 : S(IsDropdown || Height <= S(28) ? 7 : 8);
     Font LabelFont => Kind is ButtonKind.Primary or ButtonKind.Danger ? Theme.Ui(Font.SizeInPoints, FontStyle.Bold) : Font;
     protected override bool RingsWhenFocused => !IsDropdown;
     public override int RingRadius => Radius + S(1);
@@ -221,7 +228,9 @@ sealed class GlassButton : GlassControl, IButtonControl
         var g = e.Graphics;
         PaintBase(g);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var rect = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+        // Square buttons fill to their very edges, which touch the window's.
+        var rect = Square ? ClientRectangle : new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+        if (Square) g.PixelOffsetMode = PixelOffsetMode.Half;
         var radius = Radius;
         var text = ForeColor;
         if (progress >= 0)
@@ -271,6 +280,9 @@ sealed class GlassButton : GlassControl, IButtonControl
             Icons.Draw(g, Icon, new RectangleF(x, (Height - IconSize) / 2f, IconSize, IconSize), text);
             x += IconSize + S(8);
         }
+
+        if (Glyph is not null)
+            TextRenderer.DrawText(g, Glyph, Font, ClientRectangle, text, Line & ~TextFormatFlags.EndEllipsis | TextFormatFlags.HorizontalCenter);
 
         if (ShowsText)
         {
@@ -897,30 +909,41 @@ sealed class DropPrompt : GlassControl
 enum StatusKind { Info, Busy, Good, Error }
 
 /// <summary>
-/// The title bar holds menus, file details and window controls. Work status lives below the timeline.
-/// Its empty parts and its labels drag the window.
+/// The title bar, in two rows. The first has the app's icon and name, what is open, Open, Preferences and the window
+/// buttons, and drags the window by everything but its buttons. The second has the menus. Work status lives below the
+/// timeline.
 /// </summary>
 sealed class TopBar : GlassControl
 {
-    public MenuStrip Menu { get; }
+    const string MinimizeGlyph = "\uE921", MaximizeGlyph = "\uE922", RestoreGlyph = "\uE923", CloseGlyph = "\uE8BB", GearGlyph = "\uE713";
+
+    public MenuBar Menu { get; }
     public ToolStripMenuItem FileMenu { get; }
     public ToolStripMenuItem EditMenu { get; }
     public ToolStripMenuItem HelpMenu { get; }
     /// <summary>A dot on Help: an update is waiting there.</summary>
     public bool HelpDot { get; set; }
+    public Wordmark Wordmark { get; }
+    /// <summary>The open project and video; empty when nothing is open.</summary>
     public GlassLabel FileName { get; }
     public GlassLabel Meta { get; }
     public GlassButton Open { get; }
+    public GlassButton Preferences { get; }
     public GlassButton Minimize { get; }
     public GlassButton Maximize { get; }
     public GlassButton Close { get; }
 
+    /// <summary>The first row's height, the part that drags the window.</summary>
+    public int DragHeight => S(40);
+    public int FullHeight => DragHeight + S(32);
 
     public TopBar()
     {
-        FileName = new GlassLabel { Text = "VideoTrimmer", Font = Theme.Ui(10, FontStyle.Bold), AccessibleName = "File name" };
-        Meta = new GlassLabel { ForeColor = Theme.Muted, Font = Theme.Ui(9), AccessibleName = "Video details" };
+        Wordmark = new Wordmark("Video", "Trimmer");
+        FileName = new GlassLabel { ForeColor = Theme.Muted, Font = Theme.Bar() };
+        Meta = new GlassLabel { ForeColor = Theme.Muted, Font = Theme.Bar(9) };
         Open = new GlassButton { Text = "Open", AccessibleName = "Open a video" };
+        Preferences = new GlassButton { Kind = ButtonKind.Quiet, Glyph = GearGlyph, Font = Theme.Glyph(10.5f), AccessibleName = "Preferences" };
         FileMenu = Menus.Top("&File");
         EditMenu = Menus.Top("&Edit");
         HelpMenu = Menus.Top("&Help");
@@ -929,21 +952,24 @@ sealed class TopBar : GlassControl
             if (!HelpDot) return;
             using var dot = new SolidBrush(Theme.Accent);
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            e.Graphics.FillEllipse(dot, HelpMenu.Width - S(9), S(9), S(6), S(6));
+            e.Graphics.FillEllipse(dot, HelpMenu.Width - S(8), S(4), S(6), S(6));
         };
-        Menu = Menus.Bar(FileMenu, EditMenu, HelpMenu);
-        Minimize = Caption(Icon.Minimize, "Minimize");
-        Maximize = Caption(Icon.Maximize, "Maximize");
+        Menu = new MenuBar(FileMenu, EditMenu, HelpMenu);
+        Minimize = Caption(MinimizeGlyph, "Minimize");
+        Maximize = Caption(MaximizeGlyph, "Maximize");
         Maximize.PartOfCaption = true;
-        Close = Caption(Icon.Close, "Close");
+        Close = Caption(CloseGlyph, "Close");
         Close.HoverFill = Color.FromArgb(196, 43, 28);
-        Controls.AddRange([Menu, FileName, Meta, Open, Minimize, Maximize, Close]);
+        Controls.AddRange([Menu, Wordmark, FileName, Meta, Open, Preferences, Minimize, Maximize, Close]);
         PartOfCaption = true;
         foreach (var label in new[] { FileName, Meta })
             WindowChrome.ActAsCaption(label);
+        foreach (var control in new GlassControl[] { FileName, Meta, Open, Preferences, Minimize, Close })
+            control.SharesTopEdge = true;
     }
 
-    static GlassButton Caption(Icon icon, string name) => new() { Kind = ButtonKind.Quiet, Icon = icon, AccessibleName = name, TabStop = false };
+    static GlassButton Caption(string glyph, string name) =>
+        new() { Kind = ButtonKind.Quiet, Glyph = glyph, Square = true, Font = Theme.Glyph(7.5f), AccessibleName = name, TabStop = false };
 
     Bitmap? mark;
 
@@ -970,49 +996,83 @@ sealed class TopBar : GlassControl
 
     public void SetMaximized(bool maximized)
     {
-        Maximize.Icon = maximized ? Icon.Restore : Icon.Maximize;
-        Maximize.AccessibleName = maximized ? "Restore" : "Maximize";
+        Maximize.Glyph = maximized ? RestoreGlyph : MaximizeGlyph;
+        Maximize.AccessibleName = maximized ? "Restore down" : "Maximize";
         Maximize.Invalidate();
     }
 
     protected override void OnLayout(LayoutEventArgs levent)
     {
         base.OnLayout(levent);
-        var pad = S(14);
-        var height = S(30);
-        var y = (ClientSize.Height - height) / 2;
-        var caption = S(40);
-        Close.SetBounds(ClientSize.Width - S(6) - caption, y, caption, height);
-        Maximize.SetBounds(Close.Left - S(2) - caption, y, caption, height);
-        Minimize.SetBounds(Maximize.Left - S(2) - caption, y, caption, height);
+        var row = DragHeight;
+        int Middle(int height) => (row - height) / 2;
+        var caption = S(46);
+        Close.SetBounds(ClientSize.Width - caption, 0, caption, row);
+        Maximize.SetBounds(Close.Left - caption, 0, caption, row);
+        Minimize.SetBounds(Maximize.Left - caption, 0, caption, row);
+        Preferences.SetBounds(Minimize.Left - S(6) - S(36), Middle(S(32)), S(36), S(32));
         var openWidth = Open.PreferredWidth();
-        Open.SetBounds(Minimize.Left - S(14) - openWidth, (ClientSize.Height - S(32)) / 2, openWidth, S(32));
+        Open.SetBounds(Preferences.Left - S(8) - openWidth, Middle(S(28)), openWidth, S(28));
 
-        var menuLeft = pad + S(18) + S(4);
-        Menu.SetBounds(menuLeft, y, Menu.GetPreferredSize(Size.Empty).Width, height);
-        var left = Menu.Right + S(10);
-        var room = Math.Max(S(40), Open.Left - S(14) - left);
-        var textRoom = room;
-        var nameWidth = Math.Min(FileName.MeasureWidth() + S(2), Meta.Text.Length > 0 ? textRoom * 60 / 100 : textRoom);
-        FileName.SetBounds(left, 0, nameWidth, ClientSize.Height - 1);
-        Meta.SetBounds(FileName.Right + S(12), 0, Math.Max(0, left + textRoom - FileName.Right - S(12)), ClientSize.Height - 1);
+        Wordmark.SetBounds(S(14) + S(20) + S(8), Middle(S(21)), Wordmark.PreferredWidth(), S(21));
+        var left = Wordmark.Right + S(8);
+        var room = Math.Max(S(40), Open.Left - S(12) - left);
+        var nameWidth = FileName.Text.Length == 0 ? 0 : Math.Min(FileName.MeasureWidth() + S(2), Meta.Text.Length > 0 ? room * 60 / 100 : room);
+        FileName.SetBounds(left, 0, nameWidth, row);
+        Meta.SetBounds(FileName.Right + S(12), 0, Math.Max(0, left + room - FileName.Right - S(12)), row);
+
+        // The menu bar is larger than its menus by the focus ring's width, on every side.
+        var ring = S(2);
+        Menu.SetBounds(S(10) - ring, row - ring, Menu.Arrange(ring), S(26) + ring * 2);
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         PaintBase(g);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        var size = S(18);
+        var size = S(20);
         if (mark?.Width != size)
         {
             mark?.Dispose();
             mark = AppMark(size);
         }
-        g.DrawImage(mark, S(14), (ClientSize.Height - size) / 2, size, size);
-        using var line = new Pen(Theme.Hairline);
-        g.DrawLine(line, 0, ClientSize.Height - 1, ClientSize.Width, ClientSize.Height - 1);
+        g.DrawImage(mark, S(14), (DragHeight - size) / 2, size, size);
         FocusRing.Paint(g, this);
+    }
+}
+
+/// <summary>The app's name on a dark chip, its second half bold in the accent.</summary>
+sealed class Wordmark : GlassControl
+{
+    readonly string first;
+    readonly string second;
+
+    public Wordmark(string first, string second)
+    {
+        (this.first, this.second) = (first, second);
+        Font = Theme.Bar(style: FontStyle.Bold);
+        TabStop = false;
+        AccessibleRole = AccessibleRole.StaticText;
+        AccessibleName = first + second;
+        PartOfCaption = true;
+    }
+
+    Font LightFont => Theme.BarLight(Font.SizeInPoints);
+
+    public int PreferredWidth() => S(8) * 2 + TextWidth(first, LightFont) + TextWidth(second, Font);
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        PaintBase(g);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        PaintUtil.Fill(g, ClientRectangle, S(6), Theme.NameChip);
+        const TextFormatFlags flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
+        var line = new Rectangle(S(8), S(1), TextWidth(first, LightFont), S(18));
+        TextRenderer.DrawText(g, first, LightFont, line, Theme.NameText, flags);
+        line = new Rectangle(line.Right, line.Top, Width - line.Right, line.Height);
+        TextRenderer.DrawText(g, second, Font, line, Theme.NameAccent, flags);
     }
 }
 
@@ -1617,7 +1677,7 @@ sealed class SidePanel : GlassControl
         panel.Export.SetSource(".mkv", new MediaInfo(1000, 24, 24000, true, 16 / 9d,
             [new SubtitleTrack(0, "subrip", "eng", null), new SubtitleTrack(1, "subrip", "fre", null)], "hevc", ["truehd"], new VideoColor("smpte2084", "bt2020", "bt2020nc")));
         panel.Export.SetSegmentCount(2);
-        panel.SetBounds(0, 0, panel.S(352), panel.S(584));
+        panel.SetBounds(0, 0, panel.S(352), panel.S(559));
         panel.PerformLayout();
         return panel.ContentFits ? [] : ["the HDR export options must not overlap the segment editor at the minimum window size"];
     }
@@ -1794,6 +1854,126 @@ sealed class TransportBar : GlassControl
     }
 }
 
+/// <summary>
+/// The menus' names in the top bar: plain text on the glass, with Alt, F10 and the underlined letters to reach them. The
+/// one the keyboard is on gets the focus ring, which exactly fills the gaps between them, so it is drawn over them all.
+/// </summary>
+sealed class MenuBar : MenuStrip
+{
+    bool active;
+    bool byKeyboard;
+    ToolStripItem? ringed;
+    Point pointer;
+
+    public MenuBar(params ToolStripMenuItem[] menus)
+    {
+        Renderer = new Menus.BarRenderer();
+        BackColor = Color.Transparent;
+        Font = Theme.Bar();
+        GripStyle = ToolStripGripStyle.Hidden;
+        AutoSize = false;
+        Dock = DockStyle.None;
+        CanOverflow = false;
+        Stretch = false;
+        AccessibleName = "Menu bar";
+        Items.AddRange(menus);
+    }
+
+    /// <summary>The menu that shows the focus ring. An open one doesn't: the keyboard is in its list.</summary>
+    public ToolStripItem? Ringed => active && byKeyboard ? Items.Cast<ToolStripItem>().FirstOrDefault(item => item.Selected && !item.Pressed) : null;
+
+    /// <summary>Sizes the menus for the display scale, with room for the ring around them, and returns the bar's width.</summary>
+    public int Arrange(int ring)
+    {
+        Padding = new Padding(ring);
+        var gap = LogicalToDeviceUnits(2);
+        var width = ring * 2 - gap;
+        foreach (ToolStripItem item in Items)
+        {
+            var text = TextRenderer.MeasureText(item.Text, Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+            item.Margin = new Padding(0, 0, item == Items[^1] ? 0 : gap, 0);
+            item.Size = new Size(text + LogicalToDeviceUnits(9) * 2, LogicalToDeviceUnits(26));
+            width += item.Width + gap;
+        }
+
+        return width;
+    }
+
+    protected override void OnMenuActivate(EventArgs e)
+    {
+        active = true;
+        byKeyboard = MouseButtons == MouseButtons.None;
+        Invalidate();
+        base.OnMenuActivate(e);
+    }
+
+    protected override void OnMenuDeactivate(EventArgs e)
+    {
+        active = false;
+        Invalidate();
+        base.OnMenuDeactivate(e);
+    }
+
+    protected override bool ProcessCmdKey(ref Message m, Keys keyData)
+    {
+        // While the keyboard is in the menus, the window would otherwise take arrows and letters as its editing keys.
+        // Space opens the window's own menu, which the base does.
+        if (active && keyData != Keys.Space && (keyData & (Keys.Control | Keys.Alt)) == 0) return false;
+        return base.ProcessCmdKey(ref m, keyData);
+    }
+
+    protected override bool ProcessDialogKey(Keys keyData)
+    {
+        byKeyboard = true;
+        Invalidate();
+        return base.ProcessDialogKey(keyData);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        // Windows also sends a move when a menu closes under a pointer that is still.
+        if (pointer != MousePosition)
+        {
+            pointer = MousePosition;
+            if (byKeyboard) Invalidate();
+            byKeyboard = false;
+        }
+
+        base.OnMouseMove(e);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        // A menu repaints only itself when it is reached or left, but its ring is outside it.
+        if (ringed != Ringed)
+        {
+            ringed = Ringed;
+            Invalidate();
+        }
+
+        if (ringed is null) return;
+        var g = e.Graphics;
+        var state = g.Save();
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        PaintUtil.Ring(g, ringed.Bounds, LogicalToDeviceUnits(8), LogicalToDeviceUnits(2));
+        g.Restore(state);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        // The ring's room above the menus belongs to the first row, which drags the window.
+        if (m.Msg == WindowChrome.WM_NCHITTEST && PointToClient(WindowChrome.PointFrom(m.LParam)).Y < Padding.Top)
+        {
+            m.Result = WindowChrome.HTTRANSPARENT;
+            return;
+        }
+
+        base.WndProc(ref m);
+    }
+}
+
 /// <summary>Opaque dark drop-down menus.</summary>
 static class Menus
 {
@@ -1842,29 +2022,9 @@ static class Menus
 
     public static ToolStripSeparator Separator() => new() { ForeColor = Theme.MenuBorder };
 
-    /// <summary>The title bar's menu bar: plain text on the glass, with Alt and the underlined letters to reach it.</summary>
-    public static MenuStrip Bar(params ToolStripMenuItem[] menus)
-    {
-        var bar = new MenuStrip
-        {
-            Renderer = new BarRenderer(),
-            BackColor = Color.Transparent,
-            Font = Theme.Ui(9.5f),
-            GripStyle = ToolStripGripStyle.Hidden,
-            Padding = Padding.Empty,
-            AutoSize = false,
-            Dock = DockStyle.None,
-            CanOverflow = false,
-            Stretch = false,
-            AccessibleName = "Menu bar",
-        };
-        bar.Items.AddRange(menus);
-        return bar;
-    }
-
     public static ToolStripMenuItem Top(string text)
     {
-        var item = new ToolStripMenuItem(text) { Padding = new Padding(7, 0, 7, 0) };
+        var item = new BarMenuItem(text) { AutoSize = false, Padding = Padding.Empty };
         var menu = (ToolStripDropDownMenu)item.DropDown;
         menu.ShowImageMargin = false;
         menu.ShowCheckMargin = true;
@@ -1883,7 +2043,27 @@ static class Menus
         menu.DropDownItems.AddRange(items.ToArray());
     }
 
-    sealed class BarRenderer() : ToolStripProfessionalRenderer(new MenuColors())
+    /// <summary>A menu's name in the menu bar. Its list opens a little below it and to its left.</summary>
+    sealed class BarMenuItem(string text) : ToolStripMenuItem(text)
+    {
+        protected override Point DropDownLocation
+        {
+            get
+            {
+                var place = base.DropDownLocation;
+                if (Owner is not { IsHandleCreated: true } bar) return place;
+                var gap = bar.LogicalToDeviceUnits(4);
+                var bottom = bar.PointToScreen(new Point(Bounds.Left, Bounds.Bottom));
+                var work = Screen.FromPoint(bottom).WorkingArea;
+                // Without room below it opens upward, and at the screen's edge it may not fit any further over; then it stays.
+                if (place.Y >= bottom.Y - gap && bottom.Y + gap + DropDown.Height <= work.Bottom) place.Y = bottom.Y + gap;
+                if (place.X - gap >= work.Left) place.X -= gap;
+                return place;
+            }
+        }
+    }
+
+    public sealed class BarRenderer() : ToolStripProfessionalRenderer(new MenuColors())
     {
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
         {
@@ -1907,16 +2087,22 @@ static class Menus
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var bounds = new Rectangle(Point.Empty, e.Item.Size);
-            bounds.Inflate(0, -2);
-            using var path = PaintUtil.Rounded(bounds, 6);
-            using var fill = new SolidBrush(e.Item.Pressed ? Theme.MenuBarPressed : Theme.ControlHover);
-            g.FillPath(fill, path);
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            PaintUtil.Fill(g, bounds, e.Item.Owner!.LogicalToDeviceUnits(7), Theme.MenuBarHover);
         }
 
         // Colors are read when drawn, so the menus follow a switch of theme.
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            e.TextColor = e.Item.Enabled ? Theme.Text : Theme.Faint;
+            e.TextColor = !e.Item.Enabled ? Theme.Faint : e.Item.IsOnDropDown || e.Item.Selected || e.Item.Pressed ? Theme.Text : Theme.Body;
+            if (!e.Item.IsOnDropDown)
+            {
+                e.TextRectangle = new Rectangle(Point.Empty, e.Item.Size);
+                // Keeps the flag that hides the underlined letter until Alt is pressed.
+                e.TextFormat = e.TextFormat & TextFormatFlags.HidePrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine
+                    | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter;
+            }
+
             base.OnRenderItemText(e);
         }
 

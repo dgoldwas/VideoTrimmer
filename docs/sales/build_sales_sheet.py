@@ -203,11 +203,11 @@ section(3, 'exact-export', 1, 'Export', 'Fast copy or exact frames.',
         'HDR THAT LOOKS RIGHT  /  HDR10, HLG and Dolby Vision are tone-mapped to SDR, in the preview and the export.', 'Save')
 
 section(4, 'shortcuts', 2, 'Keys', 'Keyboard first, frame by frame.',
-        'Every action has a shortcut, and F1 shows them all. Zoom the timeline to work a frame at a time in a long video.',
+        'The actions you use most have a shortcut, and Help > Keyboard shortcuts lists them. Zoom in to work a frame at a time.',
         [('Step and nudge', 'Arrows step a frame, Shift+arrow a second. I and O set the in and out at the playhead.'),
          ('Jump between joins', 'Space plays the edit; comma and period jump to the previous and next cut.'),
          ('Zoom to the frame', 'Ctrl+wheel zooms around the pointer, and an overview bar keeps the whole clip in view.')],
-        'Keys / the shortcuts sheet, one press of F1 away.',
+        'Keys / the shortcuts sheet, from Help > Keyboard shortcuts.',
         'EXPORT JUST SOME  /  Ctrl+click segments in the list to export only those, stitched or as separate files.', 'Step')
 
 section(5, 'themes', 3, 'Look', 'At home on your desktop.',

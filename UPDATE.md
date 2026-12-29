@@ -1,5 +1,14 @@
 # Updates
 
+## 2026-12-29 (2026.12.29.1)
+
+- **VideoTrimmer has a help window.** Press `F1` or choose **Help > VideoTrimmer Help**. It explains every part of the app in plain words, can be searched, and works without an internet connection. It follows the dark or light theme and reopens with the position and size you left it.
+- **The Help menu matches WB Tunes.** It also has **Frequently asked questions**, **Keyboard shortcuts**, **Report a problem**, **What's new**, **VideoTrimmer on GitHub** and **Warm Butter Design website**. Checking for updates stays in the same menu.
+- **Report a problem** opens a new GitHub issue in your browser with your VideoTrimmer and Windows versions filled in. Nothing is sent until you submit it there.
+- `F1` used to open the shortcuts sheet. That sheet is now at **Help > Keyboard shortcuts**.
+- **About VideoTrimmer** now also shows the copyright, the license and where to find VideoTrimmer online.
+- The README and the sales sheet no longer describe things that VideoTrimmer doesn't do, such as a shortcut for every action.
+
 ## 2026-12-28 (2026.12.28.3)
 
 - **Checking for updates now answers in a window**, the same one as in the other Warm Butter apps: up to date, a new version, or why the check failed, with a link to the release notes. Before, some answers were notices in the corner of the picture. Checks VideoTrimmer does by itself are as quiet as before.

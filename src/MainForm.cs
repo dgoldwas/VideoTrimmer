@@ -1568,6 +1568,8 @@ public sealed partial class MainForm : Form
 
     void ShowPreferences()
     {
+        // Another program was using the file as VideoTrimmer started, so what was saved isn't showing yet.
+        if (settings.Recover()) Theme.Apply(settings.DarkTheme, settings.Accent);
         using var dialog = new PreferencesDialog(settings, places);
         if (dialog.ShowDialog(this) == DialogResult.OK && !settings.Save())
             SetStatus("The preferences couldn't be saved, so they last only until VideoTrimmer closes.", StatusKind.Error);

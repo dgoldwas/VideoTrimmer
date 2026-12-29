@@ -13,36 +13,66 @@ sealed class AppSettings
 
     public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoTrimmer", "settings.json");
 
-    /// <summary>The saved settings, or the defaults when there are none or the file can't be read.</summary>
+    /// <summary>
+    /// There is a file, but it stayed busy or refused, so these are the defaults and not what was saved. They are never
+    /// written over it.
+    /// </summary>
+    internal bool Unreadable { get; private set; }
+
+    /// <summary>The saved settings, or the defaults when there are none or the file can't be read. A busy file is tried again briefly.</summary>
     public static AppSettings Load(string? path = null)
     {
-        try
+        for (var attempt = 0; ; attempt++)
         {
-            var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path ?? DefaultPath), Options) ?? new AppSettings();
-            loaded.Accent = Theme.FindTint(loaded.Accent).Name;
-            return loaded;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return new AppSettings();
+            try
+            {
+                var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path ?? DefaultPath), Options) ?? new AppSettings();
+                loaded.Accent = Theme.FindTint(loaded.Accent).Name;
+                return loaded;
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or JsonException)
+            {
+                return new AppSettings();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == 9) return new AppSettings { Unreadable = true };
+                Thread.Sleep(20);
+            }
         }
     }
 
-    /// <summary>Writes the settings, replacing the file whole. Returns false when it can't be written.</summary>
+    /// <summary>Reads the file again when it couldn't be read before. Returns true when these are now the saved settings.</summary>
+    public bool Recover(string? path = null)
+    {
+        if (!Unreadable || Load(path) is not { Unreadable: false } saved) return false;
+        (DarkTheme, Accent, Unreadable) = (saved.DarkTheme, saved.Accent, false);
+        return true;
+    }
+
+    /// <summary>
+    /// Writes the settings, replacing the file whole. A busy file is tried again briefly. Returns false when it can't be
+    /// written, or holds settings that couldn't be read.
+    /// </summary>
     public bool Save(string? path = null)
     {
+        if (Unreadable) return false;
         path ??= DefaultPath;
-        try
+        for (var attempt = 0; ; attempt++)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var temporary = path + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(this, Options));
-            File.Move(temporary, path, overwrite: true);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                var temporary = path + ".tmp";
+                File.WriteAllText(temporary, JsonSerializer.Serialize(this, Options));
+                File.Move(temporary, path, overwrite: true);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == 9) return false;
+                Thread.Sleep(20);
+            }
         }
     }
 
@@ -63,6 +93,31 @@ sealed class AppSettings
             Expect(new AppSettings { DarkTheme = false, Accent = "Sky" }.Save(path), "settings are saved");
             var loaded = Load(path);
             Expect(!loaded.DarkTheme && loaded.Accent == "Sky", "saved settings come back");
+
+            // Another program holds the file: briefly, then for longer than the tries to read and write it.
+            T Held<T>(FileShare share, Func<T> action)
+            {
+                using var held = File.Open(path, FileMode.Open, FileAccess.Read, share);
+                var release = new Thread(() => { Thread.Sleep(60); held.Dispose(); });
+                release.Start();
+                try { return action(); }
+                finally { release.Join(); }
+            }
+
+            Expect(Held(FileShare.None, () => Load(path)) is { DarkTheme: false, Accent: "Sky", Unreadable: false }, "a briefly busy file is read");
+            Expect(Held(FileShare.Read, () => new AppSettings { DarkTheme = false, Accent = "Mint" }.Save(path)) && Load(path).Accent == "Mint", "a briefly busy file is written");
+            var before = File.ReadAllText(path);
+            AppSettings blocked;
+            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                blocked = Load(path);
+                Expect(blocked is { DarkTheme: true, Accent: "Butter", Unreadable: true } && !blocked.Recover(path), "a file that stays busy means the defaults for now");
+            }
+
+            Expect(!blocked.Save(path) && File.ReadAllText(path) == before, "the defaults are not saved over a file that couldn't be read");
+            Expect(blocked.Recover(path) && blocked is { DarkTheme: false, Accent: "Mint" }, "the saved settings come back once the file can be read");
+            blocked.Accent = "Sky";
+            Expect(blocked.Save(path) && Load(path) is { DarkTheme: false, Accent: "Sky" }, "settings read later can be saved again");
             File.WriteAllText(path, "{ not json");
             Expect(Load(path).DarkTheme, "a damaged file falls back to the defaults");
             File.WriteAllText(path, """{"DarkTheme":true,"Accent":"Chartreuse"}""");

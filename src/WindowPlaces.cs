@@ -146,8 +146,12 @@ sealed class WindowPlaces(string path)
     }
 
     /// <summary>The window's saved place, or null when there is none or it is damaged. Damage to one window's place leaves the others.</summary>
-    public WindowPlace? Find(string window)
+    public WindowPlace? Find(string window) => Find(window, out _);
+
+    /// <param name="unreadable">True when the file stayed busy or refused, so there may be a saved place that isn't known.</param>
+    public WindowPlace? Find(string window, out bool unreadable)
     {
+        unreadable = false;
         for (int attempt = 0; ; attempt++)
         {
             try
@@ -160,6 +164,7 @@ sealed class WindowPlaces(string path)
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
+                unreadable = ex is not JsonException;
                 return null;
             }
         }
@@ -354,6 +359,23 @@ sealed class WindowPlaces(string path)
             }
 
             Expect(places.Find(name)?.X == -9000, $"{name} waits for its monitor until it is moved");
+
+            // Another program holds the file for longer than the tries to read it, and lets go before the window closes.
+            var before = File.ReadAllText(path);
+            foreach (var move in new[] { false, true })
+            {
+                Form form;
+                using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None)) form = Open();
+                using (form)
+                {
+                    if (move) form.Left += 9;
+                    place = form.Bounds;
+                    form.Close();
+                }
+
+                if (move) Expect(places.Find(name) is { } after && after.X == place.X && after.Y == place.Y, $"{name} saves its place when it is moved after its file was busy");
+                else Expect(File.ReadAllText(path) == before, $"{name} leaves its saved place alone when the file was busy as it opened");
+            }
         }
     }
 }
@@ -373,6 +395,8 @@ sealed class WindowMemory
     bool tracking;
     /// <summary>What the file holds, or stands for: a window that had to be fitted elsewhere keeps its old place until it is moved.</summary>
     (Rectangle Normal, bool Maximized, string Monitor)? known;
+    /// <summary>The file couldn't be read, so the default place isn't saved over the one it may hold until the window is moved.</summary>
+    bool unreadable;
 
     /// <param name="places">Null to remember nothing, as for <c>--render</c>.</param>
     /// <param name="resizable">False for a window with a fixed size, which keeps only its position.</param>
@@ -385,7 +409,7 @@ sealed class WindowMemory
         {
             tracking = true;
             Track();
-            if (known is not null) known = Now();
+            if (known is not null || unreadable) known = Now();
         };
         form.Move += (_, _) => Changed();
         form.Resize += (_, _) => Changed();
@@ -403,7 +427,7 @@ sealed class WindowMemory
     /// </summary>
     public bool Restore()
     {
-        if (places?.Find(name) is not { } saved) return false;
+        if (places?.Find(name, out unreadable) is not { } saved) return false;
         if (!resizable) saved = saved with { Width = form.Width * saved.Dpi / form.DeviceDpi, Height = form.Height * saved.Dpi / form.DeviceDpi };
         if (saved.Fit(Display.All()) is not { } bounds) return false;
         form.StartPosition = FormStartPosition.Manual;

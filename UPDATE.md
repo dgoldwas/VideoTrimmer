@@ -1,5 +1,11 @@
 # Updates
 
+## 2026-12-29 (2026.12.29.2)
+
+- **VideoTrimmer no longer forgets where its windows were, or its theme and accent color, when another program briefly holds the file they are kept in**, as a backup or virus scanner can. It now tries again for a moment before giving up.
+- If the file stays busy for longer, VideoTrimmer opens with its usual position and look for now and leaves what you saved alone. A window's new place is saved only if you move or resize it, and opening **Preferences** brings your saved look back once the file is free.
+- The FFmpeg notes that come with VideoTrimmer now link to the exact build and its source code, because the original download page is gone.
+
 ## 2026-12-29 (2026.12.29.1)
 
 - **VideoTrimmer has a help window.** Press `F1` or choose **Help > VideoTrimmer Help**. It explains every part of the app in plain words, can be searched, and works without an internet connection. It follows the dark or light theme and reopens with the position and size you left it.

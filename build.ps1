@@ -25,7 +25,7 @@ Assert-BuildVersion $version $tags
 $ffmpegRelease = 'autobuild-2026-10-27-18-38'
 $ffmpegName = 'ffmpeg-n9.0.2-36-g6882969ce9-win64-gpl-shared-9.0'
 $ffmpegSha256 = 'dbfef481021a393424c9bd4e588c8d568f0ebba780c01c63dfcb87c87be901c7'
-$ffmpegBuildTxtSha256 = '9c7088bb44d647a34dc62460ca2d4b3c776a804edf262e0b78966a1d0cd5d695'
+$ffmpegBuildTxtSha256 = 'baadb53861f87162b2c01a12c301dcdc2c875ff84491f8685639483ce31ca1f0'
 $ffmpegBuild = (Select-String -LiteralPath (Join-Path $projectRoot 'src\FfmpegRunner.cs') -Pattern 'SharedFfmpegBuild = "([^"]+)"').Matches[0].Groups[1].Value
 if (!(Select-String -LiteralPath (Join-Path $projectRoot 'installer\VideoTrimmer.iss') -SimpleMatch "#define FfmpegBuild ""$ffmpegBuild""")) {
   throw 'installer\VideoTrimmer.iss and src\FfmpegRunner.cs name different FFmpeg builds.'
@@ -37,7 +37,7 @@ $extractRoot = Join-Path $cacheRoot 'extracted'
 $ffmpegRoot = Join-Path $extractRoot $ffmpegName
 New-Item -ItemType Directory -Path $cacheRoot -Force | Out-Null
 if (!(Test-Path -LiteralPath $archivePath)) {
-  $ffmpegUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/download/$ffmpegRelease/$ffmpegName.zip"
+  $ffmpegUrl = "https://github.com/dgoldwas/ffmpeg-builds/releases/download/$ffmpegName/$ffmpegName.zip"
   Invoke-WebRequest -Uri $ffmpegUrl -OutFile "$archivePath.part" -UseBasicParsing
   Move-Item -LiteralPath "$archivePath.part" -Destination $archivePath -Force
 }
@@ -55,7 +55,7 @@ New-Item -ItemType Directory -Path $sharedFfmpeg -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $ffmpegRoot 'bin\ffmpeg.exe'), (Join-Path $ffmpegRoot 'bin\ffprobe.exe') -Destination $sharedFfmpeg
 Get-ChildItem -LiteralPath (Join-Path $ffmpegRoot 'bin') -Filter *.dll | Copy-Item -Destination $sharedFfmpeg
 Copy-Item -LiteralPath (Join-Path $ffmpegRoot 'LICENSE.txt') -Destination (Join-Path $sharedFfmpeg 'FFmpeg-LICENSE.txt')
-$buildText = "Build source: https://github.com/BtbN/FFmpeg-Builds/releases/tag/$ffmpegRelease`r`n" +
+$buildText = "Build source: https://github.com/dgoldwas/ffmpeg-builds/releases/tag/$ffmpegName`r`n" +
   "FFmpeg archive: $ffmpegName.zip (SHA-256 $ffmpegSha256)`r`n" +
   "This is a GPL build of FFmpeg (it includes libx264). See FFmpeg-LICENSE.txt and https://ffmpeg.org/legal.html.`r`n"
 $buildTxt = Join-Path $sharedFfmpeg 'FFmpeg-BUILD.txt'

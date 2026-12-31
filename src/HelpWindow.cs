@@ -362,7 +362,7 @@ sealed class TopicList : Picker
             if (on && Focused && ShowFocusCues) PaintUtil.Ring(g, cell, S(8), S(2));
         }
 
-        if (MaxScroll > 0) PaintUtil.Fill(g, Thumb(), S(2), Theme.Outline);
+        if (MaxScroll > 0) PaintUtil.Fill(g, Thumb(), S(2), Theme.ScrollThumb);
     }
 }
 

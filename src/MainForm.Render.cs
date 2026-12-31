@@ -45,7 +45,7 @@ public sealed partial class MainForm
             "-y", "-hide_banner", "-loglevel", "error",
             "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30:duration=20",
             "-f", "lavfi", "-i", "sine=frequency=440:duration=20",
-            // Softer than the pattern's own colors, so the window's tint looks as it does over real footage.
+            // Softer than the pattern's own colors, closer to real footage.
             "-vf", "hue=s=0.35",
             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30",
             "-c:a", "aac",
@@ -54,6 +54,7 @@ public sealed partial class MainForm
 
         await Task.Delay(300);
         Save(this, folder, "1-empty");
+        await RenderLooksAsync(folder, "empty");
         Save(Popup(topBar.FileMenu), folder, "1-file-menu", close: true);
         var highlighted = Popup(topBar.FileMenu);
         highlighted.Items.OfType<ToolStripMenuItem>().First(item => item.Enabled).Select();
@@ -61,8 +62,7 @@ public sealed partial class MainForm
 
         LoadVideo(clip);
         await Until(() => timeline.HasMedia && preview.Image is not null && filmstrip.Current is not null && filmstrip.Building is null);
-        // The backdrop takes its tint once the still settles.
-        await Task.Delay(800);
+        await Task.Delay(400);
         Save(this, folder, "2-loaded");
         // The window picture shows the classic frame over the top bar, so the bar is saved on its own too.
         Save(topBar, folder, "2-title-bar");
@@ -73,6 +73,7 @@ public sealed partial class MainForm
         await Until(() => anchorStrip is not null);
         await Task.Delay(400);
         Save(this, folder, "3-trimmed");
+        await RenderLooksAsync(folder, "video", preferences: true);
         Save(Popup(topBar.EditMenu), folder, "3-edit-menu", close: true);
 
         ChooseExact(true);
@@ -138,7 +139,7 @@ public sealed partial class MainForm
         await Task.Delay(200);
         Save(this, folder, "7-focus-timeline");
 
-        // Preferences, then the light theme with another accent. Nothing here is saved.
+        // Preferences, then the light theme with another tint. Nothing here is saved.
         await SaveDialogAsync(new PreferencesDialog(new AppSettings()), folder, "8-preferences");
         await SaveDialogAsync(new PreferencesDialog(new AppSettings()), folder, "8-preferences-smallest", smallest: true);
         await SaveDialogAsync(new PreferencesDialog(new AppSettings()), folder, "8-preferences-focus", focusRings: true);
@@ -150,6 +151,22 @@ public sealed partial class MainForm
         await SaveDialogAsync(new UpdateDialog(UpdateNotice.Available(NewRelease, CheckedVersion), _ => { }), folder, "9-light-update");
         Save(Popup(topBar.FileMenu), folder, "9-light-menu", close: true);
         await RenderHelpAsync(folder, "9-light");
+    }
+
+    /// <summary>The window as it is, and Preferences, in the looks to compare with WB Tunes. The dark first tint is back afterwards.</summary>
+    async Task RenderLooksAsync(string folder, string state, bool preferences = false)
+    {
+        foreach (var (dark, tint) in new[] { (true, "Butter"), (true, "Sky"), (false, "Butter"), (false, "Sky") })
+        {
+            Theme.Apply(dark, tint);
+            var look = $"look-{(dark ? "dark" : "light")}-{tint.ToLowerInvariant()}-";
+            await Task.Delay(200);
+            Save(this, folder, look + state);
+            if (preferences) await SaveDialogAsync(new PreferencesDialog(new AppSettings { DarkTheme = dark, Accent = tint }), folder, look + "preferences");
+        }
+
+        Theme.Apply(dark: true, "Butter");
+        await Task.Delay(200);
     }
 
     /// <summary>The Help menu, the Help window on a topic, the questions and a search, and About.</summary>

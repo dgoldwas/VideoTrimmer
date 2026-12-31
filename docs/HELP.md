@@ -279,7 +279,7 @@ If you moved or renamed the video, open it first and then open the project. The 
 
 ### Preferences and windows
 
-Open **Edit → Preferences…**, press `Ctrl+,` or click the gear at the top right. Choose a light or dark **Theme** and one of seven **Accent** colors. Changes show at once; **OK** keeps them and **Cancel** puts the old look back.
+Open **Edit → Preferences…**, press `Ctrl+,` or click the gear at the top right. Choose a light or dark **Theme** and one of seven colors under **Tint color**. Changes show at once; **OK** keeps them and **Cancel** puts the old look back.
 
 The main window, Preferences and this help window reopen where you left them, with the same size. The shortcuts sheet remembers its position. If a monitor is gone, they move to one that is there.
 

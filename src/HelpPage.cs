@@ -34,7 +34,7 @@ sealed partial class HelpPage : RichTextBox
     }
 
     /// <summary>The panel's see-through fill worked out over the window, since a text box must be opaque.</summary>
-    static Color Paper => Theme.Mix(Theme.Dialog, Theme.Alpha(Theme.PanelFill, 255), Theme.PanelFill.A / 255f);
+    static Color Paper => Theme.Over(Theme.Dialog, Theme.PanelFill);
     static Color MarkColor => Theme.Mix(Paper, Theme.Accent, 0.3f);
 
     internal IReadOnlyList<Link> Links => links;

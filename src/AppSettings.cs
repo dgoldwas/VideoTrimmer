@@ -8,7 +8,7 @@ sealed class AppSettings
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     public bool DarkTheme { get; set; } = true;
-    /// <summary>The accent's name, one of <see cref="Theme.Tints"/>.</summary>
+    /// <summary>The tint color's name, one of <see cref="Theme.Tints"/>. Files keep the key it has always had.</summary>
     public string Accent { get; set; } = Theme.Tints[0].Name;
 
     public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoTrimmer", "settings.json");
@@ -94,7 +94,7 @@ sealed class AppSettings
         try
         {
             var missing = Load(path);
-            Expect(missing.DarkTheme && missing.Accent == "Butter", "no file means dark with the first accent");
+            Expect(missing.DarkTheme && missing.Accent == "Butter", "no file means dark with the first tint");
             Expect(new AppSettings { DarkTheme = false, Accent = "Sky" }.Save(path), "settings are saved");
             var loaded = Load(path);
             Expect(!loaded.DarkTheme && loaded.Accent == "Sky", "saved settings come back");
@@ -126,7 +126,12 @@ sealed class AppSettings
             File.WriteAllText(path, "{ not json");
             Expect(Load(path).DarkTheme, "a damaged file falls back to the defaults");
             File.WriteAllText(path, """{"DarkTheme":true,"Accent":"Chartreuse"}""");
-            Expect(Load(path).Accent == "Butter", "an unknown accent falls back to the first");
+            Expect(Load(path).Accent == "Butter", "an unknown tint falls back to the first");
+            foreach (var tint in Theme.Tints)
+            {
+                File.WriteAllText(path, $$"""{"DarkTheme":false,"Accent":"{{tint.Name}}"}""");
+                Expect(Load(path) is { DarkTheme: false, Unreadable: false } old && old.Accent == tint.Name, $"a file from an earlier version keeps {tint.Name}");
+            }
         }
         finally
         {

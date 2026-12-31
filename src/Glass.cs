@@ -1,97 +1,17 @@
 using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
 namespace VideoTrimmer;
 
-/// <summary>A dialog or toast: a solid card, whose controls paint its color under themselves instead of the backdrop.</summary>
+/// <summary>A dialog or toast: a solid card, whose controls paint its color under themselves instead of the window's.</summary>
 interface ISurface
 {
     Color Surface { get; }
 }
 
-/// <summary>
-/// What every control paints first: the dark base, tinted by the current frame. The frame is shrunk to a handful of
-/// pixels and stretched across the window once, into a bitmap at half the window's size; controls then stretch their
-/// own patch of it, which the tint survives since it has no detail to lose. It is rebuilt when the still settles or a
-/// resize ends, never per paint. Until then it is stretched over whatever size the window is.
-/// </summary>
+/// <summary>What every control paints first: the window's color, or that of the card it is on.</summary>
 static class Backdrop
 {
-    const int Shrink = 2;
-
-    // A handful of pixels, so the tint is broad washes of color with none of the picture's detail.
-    const int TintWidth = 8;
-    const int TintHeight = 5;
-    // Muted, so a loud frame colors the window without competing with the video.
-    const float TintSaturation = 0.55f;
-
-    static Bitmap? tint;
-    static Bitmap? image;
-    static readonly ImageAttributes Mirror = MirrorAttributes();
-
-    // Mirroring the edges keeps bilinear sampling at a patch's border from blending in transparent black.
-    static ImageAttributes MirrorAttributes()
-    {
-        var attributes = new ImageAttributes();
-        attributes.SetWrapMode(WrapMode.TileFlipXY);
-        return attributes;
-    }
-
-    /// <summary>Takes the color of <paramref name="frame"/>, or goes back to the plain base when it is null.</summary>
-    public static void SetFrame(Image? frame, Size client)
-    {
-        tint?.Dispose();
-        tint = null;
-        if (frame is not null)
-        {
-            try
-            {
-                tint = new Bitmap(TintWidth, TintHeight, PixelFormat.Format32bppPArgb);
-                using var g = Graphics.FromImage(tint);
-                g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                g.PixelOffsetMode = PixelOffsetMode.Half;
-                using var attributes = new ImageAttributes();
-                attributes.SetWrapMode(WrapMode.TileFlipXY);
-                g.DrawImage(frame, new Rectangle(0, 0, TintWidth, TintHeight), 0, 0, frame.Width, frame.Height, GraphicsUnit.Pixel, attributes);
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or ExternalException)
-            {
-                // The still was released while it was being sampled; keep the plain base.
-                tint?.Dispose();
-                tint = null;
-            }
-        }
-
-        Resize(client);
-    }
-
-    public static void Resize(Size client)
-    {
-        image?.Dispose();
-        image = null;
-        if (tint is null || client.Width < 1 || client.Height < 1) return;
-        var size = new Size(Math.Max(1, (client.Width + Shrink - 1) / Shrink), Math.Max(1, (client.Height + Shrink - 1) / Shrink));
-        image = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb);
-        using var g = Graphics.FromImage(image);
-        g.Clear(Theme.Base);
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.PixelOffsetMode = PixelOffsetMode.Half;
-        using var attributes = new ImageAttributes();
-        attributes.SetWrapMode(WrapMode.TileFlipXY);
-        const float r = 0.2126f * (1 - TintSaturation), gr = 0.7152f * (1 - TintSaturation), b = 0.0722f * (1 - TintSaturation);
-        attributes.SetColorMatrix(new ColorMatrix(
-        [
-            [r + TintSaturation, r, r, 0, 0],
-            [gr, gr + TintSaturation, gr, 0, 0],
-            [b, b, b + TintSaturation, 0, 0],
-            [0, 0, 0, Theme.BackdropStrength, 0],
-            [0, 0, 0, 0, 1],
-        ]));
-        g.DrawImage(tint, new Rectangle(Point.Empty, size), 0, 0, TintWidth, TintHeight, GraphicsUnit.Pixel, attributes);
-    }
-
-    /// <summary>Fills <paramref name="control"/> with its patch of the window's backdrop.</summary>
     public static void Paint(Graphics g, Control control)
     {
         for (var parent = control; parent is not null; parent = parent.Parent)
@@ -101,25 +21,7 @@ static class Backdrop
             return;
         }
 
-        var form = control.FindForm();
-        var client = form?.ClientSize ?? Size.Empty;
-        if (image is null || form is null || client.Width < 1 || client.Height < 1)
-        {
-            g.Clear(Theme.Base);
-            return;
-        }
-
-        var origin = control == form ? Point.Empty : form.PointToClient(control.PointToScreen(Point.Empty));
-        var size = control.ClientSize;
-        // The bitmap is mapped onto the window as it is now, so mid-resize it simply stretches a little.
-        var scaleX = image.Width / (float)client.Width;
-        var scaleY = image.Height / (float)client.Height;
-        var state = g.Save();
-        g.CompositingMode = CompositingMode.SourceCopy;
-        g.InterpolationMode = InterpolationMode.Bilinear;
-        g.PixelOffsetMode = PixelOffsetMode.Half;
-        g.DrawImage(image, new Rectangle(Point.Empty, size), origin.X * scaleX, origin.Y * scaleY, size.Width * scaleX, size.Height * scaleY, GraphicsUnit.Pixel, Mirror);
-        g.Restore(state);
+        g.Clear(Theme.Base);
     }
 }
 
@@ -181,14 +83,12 @@ static class PaintUtil
         g.DrawPath(pen, path);
     }
 
-    /// <summary>A glass panel: a faint white fill, a hairline border and a one-pixel highlight along the top.</summary>
+    /// <summary>A glass panel: a faint white fill and a hairline border.</summary>
     public static void Panel(Graphics g, Rectangle bounds, int radius)
     {
         var rect = new RectangleF(bounds.X + 0.5f, bounds.Y + 0.5f, bounds.Width - 1, bounds.Height - 1);
         Fill(g, rect, radius, Theme.PanelFill);
         Stroke(g, rect, radius, Theme.PanelBorder);
-        using var pen = new Pen(Theme.PanelHighlight);
-        g.DrawLine(pen, rect.Left + radius, rect.Top + 1, rect.Right - radius, rect.Top + 1);
     }
 
     /// <summary>The focus ring: a line of <paramref name="width"/> pixels just outside <paramref name="bounds"/>.</summary>

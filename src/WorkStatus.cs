@@ -82,7 +82,7 @@ sealed class GlassProgress : GlassControl
         PaintBase(g);
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         var radius = Height / 2f;
-        PaintUtil.Fill(g, ClientRectangle, radius, value < 0 ? Theme.Alpha(Theme.Accent, 89) : Theme.Outline);
+        PaintUtil.Fill(g, ClientRectangle, radius, value < 0 ? Theme.Alpha(Theme.Accent, 89) : Theme.Track);
         if (value > 0) PaintUtil.Fill(g, new RectangleF(0, 0, Math.Max(Height, (float)(Width * Math.Min(value, 1))), Height), radius, Theme.Accent);
     }
 

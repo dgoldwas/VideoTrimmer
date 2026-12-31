@@ -154,7 +154,6 @@ public sealed partial class MainForm
         drop.Visible = true;
         topBar.Meta.Text = "";
         tips.SetToolTip(topBar.Meta, null);
-        Backdrop.SetFrame(null, ClientSize);
         ShowTitle();
         LayoutChrome();
         Invalidate(true);

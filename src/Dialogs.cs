@@ -257,7 +257,7 @@ sealed class ShortcutsDialog : GlassCard
         ("Ctrl+O,  Ctrl+Shift+O", "Open a video, open a project"),
         ("Ctrl+S,  Ctrl+Shift+S", "Save the project, save it as"),
         ("Ctrl+E", "Export"),
-        ("Ctrl+,", "Preferences: theme and accent color"),
+        ("Ctrl+,", "Preferences: theme and tint color"),
         ("F1", "Open VideoTrimmer Help"),
     ];
 
@@ -322,9 +322,9 @@ sealed class PreferencesDialog : Form, ISurface
     readonly GlassButton ok = new() { Text = "OK", Kind = ButtonKind.Primary, AccessibleName = "OK" };
     readonly GlassButton cancel = new() { Text = "Cancel", AccessibleName = "Cancel" };
     readonly bool savedDark;
-    readonly string savedAccent;
+    readonly string savedTint;
     bool dark;
-    string accentName;
+    string tintName;
 
     /// <param name="places">Where to remember the window's place, whether it closes with OK or Cancel.</param>
     public PreferencesDialog(AppSettings settings, WindowPlaces? places = null)
@@ -343,21 +343,21 @@ sealed class PreferencesDialog : Form, ISurface
         Font = Theme.Ui(9.75f);
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         savedDark = dark = settings.DarkTheme;
-        savedAccent = accentName = Theme.FindTint(settings.Accent).Name;
+        savedTint = tintName = Theme.FindTint(settings.Accent).Name;
         appearance.Theme.Picked += index =>
         {
             dark = index == 1;
             Preview();
         };
-        appearance.Accent.Picked += index =>
+        appearance.Tint.Picked += index =>
         {
-            accentName = Theme.Tints[index].Name;
+            tintName = Theme.Tints[index].Name;
             Preview();
         };
         ok.Click += (_, _) =>
         {
             settings.DarkTheme = dark;
-            settings.Accent = accentName;
+            settings.Accent = tintName;
             DialogResult = DialogResult.OK;
         };
         cancel.Click += (_, _) => DialogResult = DialogResult.Cancel;
@@ -387,14 +387,14 @@ sealed class PreferencesDialog : Form, ISurface
 
     void Preview()
     {
-        Theme.Apply(dark, accentName);
+        Theme.Apply(dark, tintName);
         ShowChoices();
     }
 
     void ShowChoices()
     {
         appearance.Theme.SelectedIndex = dark ? 1 : 0;
-        appearance.Accent.SelectedIndex = Array.FindIndex(Theme.Tints, tint => tint.Name == accentName);
+        appearance.Tint.SelectedIndex = Array.FindIndex(Theme.Tints, tint => tint.Name == tintName);
     }
 
     void OnThemeChanged()
@@ -410,15 +410,15 @@ sealed class PreferencesDialog : Form, ISurface
     {
         base.OnHandleCreated(e);
         WindowChrome.Colors(this);
-        MinimumSize = new Size(S(720), S(400));
-        Size = new Size(S(760), S(460));
+        MinimumSize = new Size(S(760), S(520));
+        Size = new Size(S(840), S(600));
         memory.Restore();
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
         base.OnDpiChanged(e);
-        MinimumSize = new Size(S(720), S(400));
+        MinimumSize = new Size(S(760), S(520));
         PerformLayout();
     }
 
@@ -452,7 +452,7 @@ sealed class PreferencesDialog : Form, ISurface
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         Theme.Changed -= OnThemeChanged;
-        if (DialogResult != DialogResult.OK) Theme.Apply(savedDark, savedAccent);
+        if (DialogResult != DialogResult.OK) Theme.Apply(savedDark, savedTint);
         base.OnFormClosed(e);
     }
 
@@ -465,33 +465,36 @@ sealed class PreferencesDialog : Form, ISurface
     sealed class AppearancePage : GlassControl
     {
         public Segmented Theme { get; } = new() { Items = ["Light", "Dark"], AccessibleName = "Theme" };
-        public Swatches Accent { get; } = new() { AccessibleName = "Accent color" };
-        readonly GlassLabel hint = new() { Text = "Changes show right away; Cancel puts back the saved look.", ForeColor = VideoTrimmer.Theme.Faint, Wrap = true };
+        public Swatches Tint { get; } = new() { AccessibleName = "Tint color" };
+        readonly LookPreview look = new();
 
         public AppearancePage()
         {
             AccessibleName = "Appearance";
-            Controls.AddRange([Theme, Accent, hint]);
+            Controls.AddRange([Theme, Tint, look]);
         }
 
+        // WB Tunes' page: rows 16 apart, with the preview 4 further down.
         int LabelWidth => S(120);
-        int AccentTop => S(32) + S(12);
+        int ThemeTop => S(1);
+        int TintTop => ThemeTop + S(32) + S(16);
+        int LookTop => TintTop + S(Swatches.Diameter) + S(16) + S(4);
 
         protected override void OnLayout(LayoutEventArgs levent)
         {
             base.OnLayout(levent);
-            if (hint is null) return;
-            Theme.SetBounds(LabelWidth, 0, S(180), S(32));
-            Accent.SetBounds(LabelWidth - S(Swatches.Edge), AccentTop, Math.Max(S(40), Width - LabelWidth + S(Swatches.Edge)), S(40));
-            var width = Math.Max(S(40), Width - LabelWidth);
-            hint.SetBounds(LabelWidth, AccentTop + S(40) + S(12), width, hint.MeasureHeight(width));
+            if (look is null) return;
+            var edge = S(Swatches.Edge);
+            Theme.SetBounds(LabelWidth, ThemeTop, S(180), S(32));
+            Tint.SetBounds(LabelWidth - edge, TintTop - edge, Math.Max(S(40), Width - LabelWidth + edge), S(Swatches.Diameter) + edge * 2);
+            look.SetBounds(0, LookTop, Width, S(LookPreview.FullHeight));
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             PaintBase(e.Graphics);
-            TextRenderer.DrawText(e.Graphics, "Theme", Font, new Rectangle(0, 0, LabelWidth, S(32)), VideoTrimmer.Theme.Muted, Line | TextFormatFlags.Left);
-            TextRenderer.DrawText(e.Graphics, "Accent", Font, new Rectangle(0, AccentTop, LabelWidth, S(40)), VideoTrimmer.Theme.Muted, Line | TextFormatFlags.Left);
+            TextRenderer.DrawText(e.Graphics, "Theme", Font, new Rectangle(0, ThemeTop, LabelWidth, S(32)), VideoTrimmer.Theme.Secondary, Line | TextFormatFlags.Left);
+            TextRenderer.DrawText(e.Graphics, "Tint color", Font, new Rectangle(0, TintTop, LabelWidth, S(Swatches.Diameter)), VideoTrimmer.Theme.Secondary, Line | TextFormatFlags.Left);
             FocusRing.Paint(e.Graphics, this);
         }
     }
@@ -527,8 +530,8 @@ sealed class PreferencesDialog : Form, ISurface
                 dialog.Shown += (_, _) =>
                 {
                     dialog.appearance.Theme.Pick(0);
-                    dialog.appearance.Accent.Pick(Array.FindIndex(Theme.Tints, tint => tint.Name == "Sky"));
-                    if (Theme.IsDark || Theme.CurrentTint.Name != "Sky") errors.Add("Preferences shows a new theme and accent at once");
+                    dialog.appearance.Tint.Pick(Array.FindIndex(Theme.Tints, tint => tint.Name == "Sky"));
+                    if (Theme.IsDark || Theme.CurrentTint.Name != "Sky") errors.Add("Preferences shows a new theme and tint at once");
                     if (!Values(settings).SequenceEqual(before)) errors.Add("Preferences changes no setting before OK");
                     close(dialog);
                 };
@@ -537,7 +540,7 @@ sealed class PreferencesDialog : Form, ISurface
                 var saved = Values(AppSettings.Load(path));
                 if (keeps && (saved.Intersect(before).Any() || !saved.SequenceEqual(Values(settings)))) errors.Add($"{way} saves every setting");
                 if (!keeps && (!saved.SequenceEqual(before) || !Values(settings).SequenceEqual(before))) errors.Add($"{way} puts every setting back");
-                if (Theme.IsDark == keeps || Theme.CurrentTint.Name != (keeps ? "Sky" : "Mint")) errors.Add($"{way} leaves the right theme and accent showing");
+                if (Theme.IsDark == keeps || Theme.CurrentTint.Name != (keeps ? "Sky" : "Mint")) errors.Add($"{way} leaves the right theme and tint showing");
             }
         }
         finally

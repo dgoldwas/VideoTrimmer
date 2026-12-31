@@ -3,7 +3,7 @@ using System.Drawing.Drawing2D;
 namespace VideoTrimmer;
 
 /// <summary>
-/// A control that paints the window's backdrop under itself, so it looks see-through without any real transparency.
+/// A control that paints the window's color under itself, so it looks see-through without any real transparency.
 /// One that sits on a glass panel adds the panel's tint, which makes it blend into the panel around it.
 /// </summary>
 abstract class GlassControl : Control, IFocusRinged
@@ -79,7 +79,7 @@ abstract class GlassControl : Control, IFocusRinged
     }
 }
 
-/// <summary>Painted text. A stock Label cannot show the backdrop through itself.</summary>
+/// <summary>Painted text. A stock Label cannot show the window through itself.</summary>
 sealed class GlassLabel : GlassControl
 {
     public GlassLabel()
@@ -647,7 +647,7 @@ sealed class SideTabs : Picker
 }
 
 /// <summary>
-/// The accent colors as a row of round swatches, each drawn as the current theme shows it, with the chosen one ringed
+/// The tint colors as a row of round swatches, each drawn as the current theme shows it, with the chosen one ringed
 /// and named after the row.
 /// </summary>
 sealed class Swatches : Picker
@@ -658,10 +658,13 @@ sealed class Swatches : Picker
         items = Theme.Tints.Select(tint => tint.Name).ToArray();
     }
 
-    /// <summary>Room at the left for the focus ring, in logical pixels.</summary>
+    /// <summary>Room around the swatches for the focus ring, in logical pixels.</summary>
     public const int Edge = 4;
 
-    int Swatch => S(30);
+    /// <summary>A swatch with its ring, in logical pixels.</summary>
+    public const int Diameter = 30;
+
+    int Swatch => S(Diameter);
     // The ring goes around the chosen swatch, not the whole row.
     protected override bool RingsWhenFocused => false;
 
@@ -679,9 +682,9 @@ sealed class Swatches : Picker
             var color = Theme.IsDark ? tint.Dark : tint.LightFill;
             using (var brush = new SolidBrush(color))
                 g.FillEllipse(brush, RectangleF.Inflate(cell, -S(5), -S(5)));
-            if (i == selected || i == hover)
+            if (i == selected)
             {
-                using var ring = new Pen(i == selected ? Theme.Text : Theme.OutlineStrong, S(2));
+                using var ring = new Pen(Theme.Text, S(2));
                 g.DrawEllipse(ring, RectangleF.Inflate(cell, -S(1), -S(1)));
             }
 
@@ -692,13 +695,120 @@ sealed class Swatches : Picker
             }
         }
 
-        var left = (int)Cell(items.Length - 1).Right + S(12);
+        var left = (int)Cell(items.Length - 1).Right + S(18);
         if (selected >= 0 && selected < items.Length)
             TextRenderer.DrawText(g, items[selected], Font, new Rectangle(left, 0, Math.Max(1, Width - left), Height), Theme.Text, Line | TextFormatFlags.Left);
     }
 }
 
-/// <summary>A labelled on/off switch; the whole row is the target.</summary>
+/// <summary>
+/// What the theme and the tint look like, drawn small from the app's own parts: the play button, progress, the Export
+/// button, a selected segment and the trim handles. Only a picture, so nothing in it can be clicked.
+/// </summary>
+sealed class LookPreview : GlassControl
+{
+    /// <summary>Its height, in logical pixels.</summary>
+    public const int FullHeight = 206;
+
+    public LookPreview()
+    {
+        Font = Theme.Ui(9.75f);
+        TabStop = false;
+        AccessibleName = "Preview";
+        AccessibleRole = AccessibleRole.Graphic;
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        PaintBase(g);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var frame = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+        PaintUtil.Fill(g, frame, S(10), Theme.Base);
+        PaintUtil.Stroke(g, frame, S(10), Theme.Hairline);
+        var left = S(15);
+        var right = Width - S(15);
+        var strong = Theme.Ui(Font.SizeInPoints, FontStyle.Bold);
+        TextRenderer.DrawText(g, "Preview", Theme.Ui(9, FontStyle.Bold), new Rectangle(left, S(15), right - left, S(16)), Theme.Faint, Line | TextFormatFlags.Left);
+
+        // Playing and exporting.
+        var top = S(43);
+        var play = new Rectangle(left, top + S(4), S(42), S(32));
+        PaintUtil.Fill(g, play, S(8), Theme.Accent);
+        Icons.Draw(g, Icon.Play, new RectangleF(play.X + (play.Width - S(16)) / 2f, play.Y + (play.Height - S(16)) / 2f, S(16), S(16)), Theme.OnAccent);
+        const string action = "Export";
+        var export = new Rectangle(right - TextWidth(action, strong) - S(14) * 2, top + S(4), TextWidth(action, strong) + S(14) * 2, S(32));
+        PaintUtil.Fill(g, export, S(8), Theme.Accent);
+        TextRenderer.DrawText(g, action, strong, export, Theme.OnAccent, Line | TextFormatFlags.HorizontalCenter);
+        var bar = new Rectangle(play.Right + S(12), top, export.Left - S(12) - play.Right - S(12), S(40));
+        PaintUtil.Panel(g, bar, S(12));
+        const string name = "holiday.mp4", detail = "  ·  00:20:00";
+        var nameWidth = TextWidth(name, strong);
+        var textLeft = bar.Left + (bar.Width - nameWidth - TextWidth(detail, Font)) / 2;
+        TextRenderer.DrawText(g, name, strong, new Rectangle(textLeft, bar.Top, nameWidth, bar.Height), Theme.Text, Line);
+        TextRenderer.DrawText(g, detail, Font, new Rectangle(textLeft + nameWidth, bar.Top, bar.Right - textLeft - nameWidth, bar.Height), Theme.Muted, Line);
+        PaintUtil.Fill(g, new RectangleF(bar.Left + S(12), bar.Bottom - S(3), S(110), S(2)), S(1), Theme.AccentInk);
+
+        // The segments, with the first one selected.
+        top += S(40) + S(12);
+        var list = new Rectangle(left, top, S(190), S(96));
+        for (var i = 0; i < 2; i++)
+        {
+            var row = new Rectangle(list.Left, list.Top + i * S(50), list.Width, S(46));
+            if (i == 0)
+            {
+                var edge = new RectangleF(row.X + 0.5f, row.Y + 0.5f, row.Width - 1, row.Height - 1);
+                PaintUtil.Fill(g, edge, S(10), Theme.RowSelected);
+                PaintUtil.Stroke(g, edge, S(10), Theme.AccentInk);
+            }
+
+            var badge = new Rectangle(row.Left + S(10), row.Top + S(12), S(22), S(22));
+            using (var fill = new SolidBrush(i == 0 ? Theme.Accent : Theme.Track)) g.FillEllipse(fill, badge);
+            TextRenderer.DrawText(g, (i + 1).ToString(), Theme.Ui(8.5f, FontStyle.Bold), badge, i == 0 ? Theme.OnAccent : Theme.Text, Line | TextFormatFlags.HorizontalCenter);
+            TextRenderer.DrawText(g, i == 0 ? "00:04:00 → 00:11:00" : "00:14:00 → 00:18:00", Theme.Mono(9), new Rectangle(badge.Right + S(10), row.Top, row.Right - badge.Right - S(14), row.Height),
+                Theme.Text, Line | TextFormatFlags.Left);
+        }
+
+        // The timeline: the kept part between its handles, and what is cut dimmed as on the real one.
+        var panel = new Rectangle(list.Right + S(12), top, right - list.Right - S(12), S(96));
+        PaintUtil.Panel(g, panel, S(12));
+        var film = Rectangle.Inflate(panel, -S(14), -S(14));
+        if (film.Width < S(80)) return;
+        var state = g.Save();
+        g.SetClip(film);
+        var picture = S(74);
+        for (var x = 0; x * picture < film.Width; x++)
+        {
+            using var shade = new SolidBrush(Frames[x % Frames.Length]);
+            g.FillRectangle(shade, film.Left + x * picture, film.Top, picture, film.Height);
+        }
+
+        var handle = S(10);
+        var kept = new Rectangle(film.Left + film.Width / 5, film.Top, film.Width * 7 / 20, film.Height);
+        using (var dim = new SolidBrush(Color.FromArgb(150, 8, 9, 12)))
+        {
+            g.FillRectangle(dim, film.Left, film.Top, kept.Left - film.Left, film.Height);
+            g.FillRectangle(dim, kept.Right, film.Top, film.Right - kept.Right, film.Height);
+        }
+
+        g.Restore(state);
+        using (var line = new Pen(Theme.Accent, S(2))) g.DrawRectangle(line, kept.Left, kept.Top + S(1), kept.Width, kept.Height - S(2));
+        using var ends = new SolidBrush(Theme.Accent);
+        using var grip = new SolidBrush(Theme.OnAccent);
+        foreach (var isIn in new[] { true, false })
+        {
+            var end = new RectangleF(isIn ? kept.Left - handle : kept.Right, kept.Top, handle, kept.Height);
+            using var path = PaintUtil.RoundedSide(end, S(6), left: isIn);
+            g.FillPath(ends, path);
+            g.FillRectangle(grip, end.X + handle / 2f - 1, end.Top + (end.Height - S(22)) / 2f, 2, S(22));
+        }
+    }
+
+    // Stand-ins for thumbnails, neutral so only the tint has color.
+    static readonly Color[] Frames = [Color.FromArgb(104, 104, 110), Color.FromArgb(128, 128, 134), Color.FromArgb(92, 92, 98)];
+}
+
+/// <summary>A labeled on/off switch; the whole row is the target.</summary>
 sealed class ToggleSwitch : GlassControl
 {
     bool on;
@@ -734,8 +844,8 @@ sealed class ToggleSwitch : GlassControl
         var track = new RectangleF(Width - width - 0.5f, (Height - height) / 2f, width, height);
         TextRenderer.DrawText(g, Text, Font, new Rectangle(0, 0, Math.Max(1, (int)track.Left - S(8)), Height), Enabled ? Theme.Text : Theme.Faint, Line | TextFormatFlags.Left);
         var active = on && Enabled;
-        PaintUtil.Fill(g, track, height / 2f, active ? Theme.Accent : Theme.Well);
-        if (!active) PaintUtil.Stroke(g, track, height / 2f, hover && Enabled ? Theme.OutlineStrong : Theme.Outline);
+        PaintUtil.Fill(g, track, height / 2f, active ? Theme.Accent : Theme.Track);
+        if (!active) PaintUtil.Stroke(g, track, height / 2f, hover && Enabled ? Theme.BorderHover : Theme.Outline);
         var knob = S(12);
         var inset = (height - knob) / 2f;
         using var brush = new SolidBrush(active ? Theme.OnAccent : Enabled ? Theme.Muted : Theme.Faint);
@@ -938,8 +1048,8 @@ sealed class TopBar : GlassControl
     public TopBar()
     {
         Wordmark = new Wordmark("Video", "Trimmer");
-        FileName = new GlassLabel { ForeColor = Theme.Muted, Font = Theme.Bar() };
-        Meta = new GlassLabel { ForeColor = Theme.Muted, Font = Theme.Bar(9) };
+        FileName = new GlassLabel { ForeColor = Theme.Faint, Font = Theme.Bar() };
+        Meta = new GlassLabel { ForeColor = Theme.Faint, Font = Theme.Bar(9) };
         Open = new GlassButton { Text = "Open", AccessibleName = "Open a video" };
         Preferences = new GlassButton { Kind = ButtonKind.Quiet, Glyph = GearGlyph, Font = Theme.Glyph(10.5f), AccessibleName = "Preferences" };
         FileMenu = Menus.Top("&File");
@@ -1152,7 +1262,7 @@ sealed class SegmentList : GlassControl
             var track = ClientSize.Height;
             var thumb = Math.Max(S(24), track * track / (MaxScroll + track));
             var top = (int)((track - thumb) * (scroll / (double)MaxScroll));
-            PaintUtil.Fill(g, new RectangleF(ClientSize.Width - S(3), top, S(3), thumb), S(2), Theme.Outline);
+            PaintUtil.Fill(g, new RectangleF(ClientSize.Width - S(3), top, S(3), thumb), S(2), Theme.ScrollThumb);
         }
     }
 
@@ -1167,7 +1277,7 @@ sealed class SegmentList : GlassControl
         // The selected row is the only filled one, so it reads at a glance; the others are bare until hovered.
         if (selected)
         {
-            PaintUtil.Fill(g, rect, S(10), Theme.Alpha(Theme.Accent, 46));
+            PaintUtil.Fill(g, rect, S(10), Theme.RowSelected);
             PaintUtil.Stroke(g, rect, S(10), Theme.AccentInk);
         }
         else if (inPick)
@@ -1184,7 +1294,7 @@ sealed class SegmentList : GlassControl
         var badgeSize = S(22);
         var badge = new Rectangle(row.Left + S(10), row.Top + (row.Height - badgeSize) / 2, badgeSize, badgeSize);
         var marked = selected || inPick;
-        using (var badgeBrush = new SolidBrush(marked ? Theme.Accent : Theme.Selected))
+        using (var badgeBrush = new SolidBrush(marked ? Theme.Accent : Theme.Track))
             g.FillEllipse(badgeBrush, badge);
         if (inPick)
             Icons.Draw(g, Icon.Check, RectangleF.Inflate(badge, -S(5), -S(5)), Theme.OnAccent, 3.2f);
@@ -1847,7 +1957,7 @@ sealed class TransportBar : GlassControl
         Backdrop.Paint(g, this);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         PaintUtil.Panel(g, ClientRectangle, S(12));
-        using var line = new Pen(Theme.ControlBorder);
+        using var line = new Pen(Theme.Hairline);
         g.DrawLine(line, dividerX, (ClientSize.Height - S(22)) / 2, dividerX, (ClientSize.Height + S(22)) / 2);
     }
 }

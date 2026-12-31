@@ -4,17 +4,19 @@ using System.Globalization;
 namespace VideoTrimmer;
 
 /// <summary>
-/// Colors and fonts. The window is a base that takes a little color from the current frame (see <see cref="Backdrop"/>);
-/// panels and controls are flat translucent fills over it, so nothing is blurred at paint time. The colors come in a light
-/// and a dark theme with one of several accents, chosen in Preferences; <see cref="Apply"/> switches them and raises
-/// <see cref="Changed"/>. Whatever sits on the video itself (cut shading, timecode tags, the playhead) stays the same in both.
+/// Colors and fonts, with WB Tunes' values so the apps match. The window is the plain neutral color WB Tunes uses where
+/// Windows' Mica isn't available; panels and controls are flat translucent fills over it, so nothing is blurred at paint
+/// time. It isn't Mica itself because these controls draw with GDI, which leaves text and text boxes without the
+/// transparency that Mica needs. The colors come in a light and a dark theme with one of several tints, chosen in
+/// Preferences; <see cref="Apply"/> switches them and raises <see cref="Changed"/>. The video's surround and whatever sits
+/// on the video itself (cut shading, timecode tags, the playhead) stay the same in both.
 /// </summary>
 static class Theme
 {
-    /// <summary>An accent: its fill in the dark theme, its fill in the light theme, and a darker ink for lines and icons on light surfaces.</summary>
+    /// <summary>A tint, which gives the accent: its fill in the dark theme, its fill in the light theme, and a darker ink for lines and icons on light surfaces.</summary>
     public sealed record Tint(string Name, Color Dark, Color LightFill, Color LightInk);
 
-    /// <summary>The same accents as WB Tunes, so the apps match.</summary>
+    /// <summary>The same tints as WB Tunes, so the apps match.</summary>
     public static readonly Tint[] Tints =
     [
         new("Butter", Hex(0xF5C451), Hex(0xF5C451), Hex(0x8F6400)),
@@ -50,19 +52,23 @@ static class Theme
 
     public static Color PanelFill { get; private set; }
     public static Color PanelBorder { get; private set; }
-    public static Color PanelHighlight { get; private set; }
     public static Color ControlFill { get; private set; }
     public static Color ControlHover { get; private set; }
     public static Color ControlPressed { get; private set; }
-    public static Color ControlBorder { get; private set; }
     public static Color Selected { get; private set; }
     public static Color Hairline { get; private set; }
-    /// <summary>Faint fills and outlines: key caps, the switch's track, the list's scroll thumb, unmarked badges.</summary>
+    /// <summary>Outlines: key caps and the switch.</summary>
     public static Color Outline { get; private set; }
-    public static Color OutlineStrong { get; private set; }
-    /// <summary>Fields and the tracks of segmented controls. Opaque, because a text box cannot be see-through.</summary>
+    /// <summary>What a progress line runs in, and unmarked badges.</summary>
+    public static Color Track { get; private set; }
+    public static Color ScrollThumb { get; private set; }
+    /// <summary>A selected row: the accent, thin enough to read on.</summary>
+    public static Color RowSelected { get; private set; }
+    /// <summary>The solid layer that content lies on, such as the filmstrip.</summary>
     public static Color Well { get; private set; }
     public static Color WellBorder { get; private set; }
+    /// <summary>Around the picture: neutral and dark in both themes, so the window's color doesn't change how the video looks.</summary>
+    public static readonly Color VideoSurround = Hex(0x121214);
     /// <summary>Menus sit over video and thumbnails, so they are opaque.</summary>
     public static Color Menu { get; private set; }
     public static Color MenuBorder { get; private set; }
@@ -102,15 +108,13 @@ static class Theme
     public static readonly Color NameText = Color.FromArgb(242, 244, 248);
     /// <summary>The bold half of the app's name. Its chip is dark in both themes, so it takes the accent meant for dark.</summary>
     public static Color NameAccent => CurrentTint.Dark;
-    /// <summary>How strongly the backdrop takes the frame's color: less on the light base, where a tint shows more.</summary>
-    public static float BackdropStrength { get; private set; }
 
     static Dictionary<Color, Color> remap = new();
 
-    // Before any setting is read the window is dark with the first accent, as it has always been.
+    // Before any setting is read the window is dark with the first tint, as it has always been.
     static Theme() => Set(dark: true, Tints[0]);
 
-    /// <summary>Switches to the light or dark theme with the named accent and raises <see cref="Changed"/> if anything changed.</summary>
+    /// <summary>Switches to the light or dark theme with the named tint and raises <see cref="Changed"/> if anything changed.</summary>
     public static void Apply(bool dark, string? tintName)
     {
         var tint = FindTint(tintName);
@@ -142,8 +146,8 @@ static class Theme
     static Color[] Roles() =>
     [
         // The fields come first: they set a text box's BackColor, and on light they share white with other roles.
-        Field, FieldFocused, Base, Text, Muted, Faint, Accent, OnAccent, AccentInk, Good, Caution, PanelFill, PanelBorder, PanelHighlight, ControlFill,
-        ControlHover, ControlPressed, ControlBorder, Selected, Hairline, Outline, OutlineStrong, Well, WellBorder, Menu, MenuBorder,
+        Field, FieldFocused, Base, Text, Muted, Faint, Accent, OnAccent, AccentInk, Good, Caution, PanelFill, PanelBorder, ControlFill,
+        ControlHover, ControlPressed, Selected, Hairline, Outline, Track, ScrollThumb, RowSelected, Well, WellBorder, Menu, MenuBorder,
         WindowBorder,
     ];
 
@@ -155,100 +159,96 @@ static class Theme
         AccentInk = dark ? tint.Dark : tint.LightInk;
         OnAccent = ReadableOn(Accent);
         DangerFill = Hex(0xC4453B);
+        RowSelected = Alpha(Accent, dark ? 0x33 : 0x38);
         if (dark)
         {
-            Base = Color.FromArgb(13, 15, 19);
-            Text = Color.FromArgb(242, 244, 248);
-            Muted = Color.FromArgb(166, 174, 189);
-            Faint = Color.FromArgb(140, 149, 166);
-            Good = Color.FromArgb(61, 220, 151);
-            Caution = Color.FromArgb(255, 138, 138);
-            PanelFill = Color.FromArgb(14, 255, 255, 255);
-            PanelBorder = Color.FromArgb(26, 255, 255, 255);
-            PanelHighlight = Color.FromArgb(18, 255, 255, 255);
-            ControlFill = Color.FromArgb(18, 255, 255, 255);
-            ControlHover = Color.FromArgb(31, 255, 255, 255);
-            ControlPressed = Color.FromArgb(13, 255, 255, 255);
-            ControlBorder = Color.FromArgb(26, 255, 255, 255);
-            Selected = Color.FromArgb(33, 255, 255, 255);
-            Hairline = Color.FromArgb(20, 255, 255, 255);
-            Outline = Color.FromArgb(40, 255, 255, 255);
-            OutlineStrong = Color.FromArgb(110, 255, 255, 255);
-            Well = Color.FromArgb(18, 20, 25);
-            WellBorder = Color.FromArgb(44, 48, 56);
-            Menu = Color.FromArgb(27, 31, 39);
-            MenuBorder = Color.FromArgb(54, 59, 70);
-            WindowBorder = Color.FromArgb(40, 44, 52);
-            BackdropStrength = 0.22f;
+            Base = Hex(0x1B1B1E);
+            Text = Hex(0xF2F2F3);
             Body = Hex(0xD6D6DA);
-            Secondary = Hex(0xB4B4BA);
+            Muted = Secondary = Hex(0xB4B4BA);
+            Faint = Hex(0x9A9AA2);
+            Good = Hex(0x8FD6AE);
+            Caution = Hex(0xFF9F96);
+            PanelFill = White(0x0F);
+            PanelBorder = White(0x17);
+            ControlFill = White(0x12);
+            ControlHover = White(0x1F);
+            ControlPressed = White(0x0D);
+            Selected = White(0x21);
+            Hairline = White(0x12);
+            Outline = White(0x29);
+            Track = White(0x24);
+            ScrollThumb = White(0x33);
+            Well = Hex(0x222225);
+            Menu = Hex(0x2C2C30);
+            MenuBorder = Over(Menu, White(0x1F));
             Dialog = Hex(0x232326);
-            DialogBorder = Color.FromArgb(26, 255, 255, 255);
+            DialogBorder = White(0x1A);
             Toast = Hex(0x343439);
-            ToastBorder = Color.FromArgb(36, 255, 255, 255);
-            Disabled = Color.FromArgb(9, 255, 255, 255);
-            Field = Color.FromArgb(40, 42, 45);
-            FieldFocused = Color.FromArgb(47, 49, 52);
-            DropdownFill = Color.FromArgb(15, 255, 255, 255);
-            FieldBorder = Color.FromArgb(23, 255, 255, 255);
-            BorderHover = Color.FromArgb(71, 255, 255, 255);
-            SegmentFill = Color.FromArgb(15, 255, 255, 255);
-            TabHover = Color.FromArgb(15, 255, 255, 255);
-            TabSelected = Color.FromArgb(23, 255, 255, 255);
+            ToastBorder = White(0x24);
+            Disabled = White(0x09);
+            Field = Over(Over(Base, PanelFill), White(0x0F));
+            FieldFocused = Over(Over(Base, PanelFill), White(0x17));
+            DropdownFill = White(0x0F);
+            FieldBorder = White(0x17);
+            BorderHover = White(0x47);
+            SegmentFill = White(0x0F);
+            TabHover = White(0x0F);
+            TabSelected = White(0x17);
             SelectionMark = AccentInk;
-            MenuBarHover = Color.FromArgb(28, 255, 255, 255);
+            MenuBarHover = White(0x1C);
         }
         else
         {
-            Base = Color.FromArgb(240, 240, 243);
-            Text = Color.FromArgb(27, 27, 30);
-            Muted = Color.FromArgb(85, 85, 92);
-            Faint = Color.FromArgb(118, 118, 126);
-            Good = Color.FromArgb(46, 125, 79);
-            Caution = Color.FromArgb(179, 38, 30);
-            PanelFill = Color.FromArgb(158, 255, 255, 255);
-            PanelBorder = Color.FromArgb(24, 0, 0, 0);
-            PanelHighlight = Color.FromArgb(220, 255, 255, 255);
-            ControlFill = Color.FromArgb(13, 0, 0, 0);
-            ControlHover = Color.FromArgb(23, 0, 0, 0);
-            ControlPressed = Color.FromArgb(8, 0, 0, 0);
-            ControlBorder = Color.FromArgb(31, 0, 0, 0);
-            Selected = Color.White;
-            Hairline = Color.FromArgb(22, 0, 0, 0);
-            Outline = Color.FromArgb(40, 0, 0, 0);
-            OutlineStrong = Color.FromArgb(100, 0, 0, 0);
-            Well = Color.FromArgb(232, 232, 236);
-            WellBorder = Color.FromArgb(206, 206, 213);
-            Menu = Color.FromArgb(252, 252, 253);
-            MenuBorder = Color.FromArgb(214, 214, 219);
-            WindowBorder = Color.FromArgb(200, 200, 206);
-            BackdropStrength = 0.16f;
+            Base = Hex(0xF0F0F3);
+            Text = Hex(0x1B1B1E);
             Body = Hex(0x2C2C31);
-            Secondary = Hex(0x55555C);
+            Muted = Secondary = Hex(0x55555C);
+            Faint = Hex(0x6B6B73);
+            Good = Hex(0x2E7D4F);
+            Caution = Hex(0xB3261E);
+            PanelFill = White(0x9E);
+            PanelBorder = Black(0x14);
+            ControlFill = Black(0x0D);
+            ControlHover = Black(0x17);
+            ControlPressed = Black(0x08);
+            Selected = Color.White;
+            Hairline = Black(0x12);
+            Outline = Black(0x29);
+            Track = Black(0x1F);
+            ScrollThumb = Black(0x33);
+            Well = Color.White;
+            Menu = Hex(0xFCFCFD);
+            MenuBorder = Over(Menu, Black(0x1A));
             Dialog = Hex(0xFBFBFC);
-            DialogBorder = Color.FromArgb(23, 0, 0, 0);
+            DialogBorder = Black(0x17);
             Toast = Color.White;
-            ToastBorder = Color.FromArgb(31, 0, 0, 0);
-            Disabled = Color.FromArgb(8, 0, 0, 0);
+            ToastBorder = Black(0x1F);
+            Disabled = Black(0x08);
             Field = Color.White;
             FieldFocused = Color.White;
             DropdownFill = Color.White;
-            FieldBorder = Color.FromArgb(31, 0, 0, 0);
-            BorderHover = Color.FromArgb(77, 0, 0, 0);
-            SegmentFill = Color.FromArgb(13, 0, 0, 0);
-            TabHover = Color.FromArgb(13, 0, 0, 0);
-            TabSelected = Color.FromArgb(18, 0, 0, 0);
+            FieldBorder = Black(0x1F);
+            BorderHover = Black(0x4D);
+            SegmentFill = Black(0x0D);
+            TabHover = Black(0x0D);
+            TabSelected = Black(0x12);
             SelectionMark = Text;
-            MenuBarHover = Color.FromArgb(18, 0, 0, 0);
+            MenuBarHover = Black(0x12);
         }
+
+        WellBorder = Over(Base, DialogBorder);
+        WindowBorder = Over(Base, Outline);
     }
 
-    /// <summary>Near-black or white, whichever reads better on <paramref name="fill"/>.</summary>
-    static Color ReadableOn(Color fill)
-    {
-        var dark = Color.FromArgb(20, 22, 26);
-        return Contrast(dark, fill) >= Contrast(Color.White, fill) ? dark : Color.White;
-    }
+    static Color White(int alpha) => Color.FromArgb(alpha, 255, 255, 255);
+    static Color Black(int alpha) => Color.FromArgb(alpha, 0, 0, 0);
+
+    /// <summary>The opaque color that see-through <paramref name="layer"/> makes on <paramref name="under"/>.</summary>
+    public static Color Over(Color under, Color layer) => Mix(under, Alpha(layer, 255), layer.A / 255f);
+
+    /// <summary>Near-black or white on <paramref name="fill"/>, by the same rule as WB Tunes.</summary>
+    static Color ReadableOn(Color fill) => Luminance(fill) > 0.4 ? Hex(0x1A1A1C) : Color.White;
 
     /// <summary>The WCAG contrast ratio of two opaque colors, from 1 to 21.</summary>
     public static double Contrast(Color a, Color b)
@@ -280,18 +280,20 @@ static class Theme
             {
                 Set(theme, candidate);
                 var name = $"{candidate.Name} ({(theme ? "dark" : "light")})";
-                if (Contrast(OnAccent, Accent) < 4.5) errors.Add($"{name}: labels on the accent are below 4.5:1");
+                // WB Tunes' white on the light theme's mid tones is the lowest, at about 3:1.
+                if (Contrast(OnAccent, Accent) < 3) errors.Add($"{name}: labels on the accent are below 3:1");
+                if (Contrast(Text, Over(Over(Base, PanelFill), RowSelected)) < 4.5) errors.Add($"{name}: text on a selected row is below 4.5:1");
                 if (Contrast(AccentInk, Base) < 3) errors.Add($"{name}: the accent's lines are below 3:1 on the window");
                 var chip = Mix(Base, Alpha(NameChip, 255), NameChip.A / 255f);
                 if (Contrast(NameAccent, chip) < 3 || Contrast(NameText, chip) < 4.5) errors.Add($"{name}: the app's name is hard to read on its chip");
             }
 
-            if (Contrast(Text, Base) < 7 || Contrast(Muted, Base) < 4.5) errors.Add($"{(theme ? "dark" : "light")}: text contrast is too low");
+            if (Contrast(Text, Base) < 7 || Contrast(Muted, Base) < 4.5 || Contrast(Faint, Base) < 4.5) errors.Add($"{(theme ? "dark" : "light")}: text contrast is too low");
             if (Contrast(Body, Dialog) < 7 || Contrast(Muted, Dialog) < 4.5 || Contrast(Secondary, Dialog) < 4.5 || Contrast(Text, Toast) < 7) errors.Add($"{(theme ? "dark" : "light")}: text contrast in dialogs and toasts is too low");
         }
 
         Set(dark, tint);
-        if (FindTint("sky").Name != "Sky" || FindTint("nonsense") != Tints[0]) errors.Add("accent names are matched loosely and fall back to the first");
+        if (FindTint("sky").Name != "Sky" || FindTint("nonsense") != Tints[0]) errors.Add("tint names are matched loosely and fall back to the first");
         return errors;
     }
 

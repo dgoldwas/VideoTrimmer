@@ -73,13 +73,13 @@ Zoom the timeline (`Ctrl`+wheel, or `+` and `-`) to work frame by frame in a lon
   <img src="docs/images/themes.png" alt="The same window in the dark theme on the left and the light theme on the right" width="100%">
 </p>
 
-Dark or light, with seven accent colors. The backdrop picks up a soft tint from the frame you're looking at.
+Dark or light, with seven tint colors. The window itself stays neutral, so it doesn't change how your video looks.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/settings.png" alt="Preferences: theme and accent color" width="100%"><br>
-      <b>Make it yours.</b> Pick a theme and accent in Preferences (<code>Ctrl+,</code>). Changes show instantly.
+      <img src="docs/images/settings.png" alt="Preferences: theme and tint color" width="100%"><br>
+      <b>Make it yours.</b> Pick a theme and tint color in Preferences (<code>Ctrl+,</code>). Changes show instantly.
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/shortcuts.png" alt="The keyboard shortcuts sheet" width="100%"><br>
@@ -123,7 +123,7 @@ Works with MKV, MP4, MOV, AVI, WebM, TS, M2TS, WMV and more. Requires 64-bit Win
 - Exact mode offers High / Balanced / Small quality presets.
 - When the source has subtitle tracks, Exact mode can burn one into the picture. Text subtitles (SRT, ASS, mov_text, WebVTT) are drawn with libass, using any fonts the file carries; picture subtitles (Blu-ray PGS, DVD, DVB) are overlaid. The burned file leaves out the subtitle streams so they do not show twice.
 - Keep mapped audio tracks and supported subtitles in Fast video copy; audio tracks are downmixed individually to stereo AAC. Data tracks are omitted.
-- **Preferences** (the gear in the title bar, the **Edit** menu or `Ctrl+,`): a light or dark theme and one of seven accent colors, the same set as WB Tunes. Choices show at once; **OK** keeps them and **Cancel** puts the saved look back. They are kept in `%LOCALAPPDATA%\VideoTrimmer\settings.json`.
+- **Preferences** (the gear in the title bar, the **Edit** menu or `Ctrl+,`): a light or dark theme and one of seven tint colors, the same set as WB Tunes. Choices show at once; **OK** keeps them and **Cancel** puts the saved look back. They are kept in `%LOCALAPPDATA%\VideoTrimmer\settings.json`.
 - **Windows come back where you left them:** the main window, Preferences and Help remember their position, size and whether they were maximized, and the shortcuts sheet remembers its position, in `windows.json` beside the settings. If a monitor is gone or has changed, the window is moved and shrunk to fit one that is there.
 - Installs to `C:\Program Files\WarmButter\VideoTrimmer` and updates itself from this repository's GitHub releases.
 
@@ -214,7 +214,7 @@ The audio waveform under the filmstrip is turned off for now (`WaveformEnabled` 
 - `VideoTrimmer.csproj`: the project definition, kept at the root so the build commands above work from here.
 - `src\`: all application source.
   - `Program.cs`, `MainForm.cs`: application entry and main window.
-  - `Theme.cs`, `Glass.cs`, `UiControls.cs`, `TimelineControl.cs`: colors and fonts, the frame-tinted backdrop and glass painting, custom controls, and the filmstrip timeline.
+  - `Theme.cs`, `Glass.cs`, `UiControls.cs`, `TimelineControl.cs`: colors and fonts, glass painting, custom controls, and the filmstrip timeline.
   - `WindowPlaces.cs`: remembers where each window was and fits it to the monitors there are.
   - `Dialogs.cs`, `Toast.cs`: glass dialogs, Preferences and the shortcuts sheet; notifications and tooltips.
   - `HelpWindow.cs`, `HelpPage.cs`, `HelpContent.cs`, `MainForm.Help.cs`, `MainForm.HelpCheck.cs`: the Help menu, the help window and its checks.

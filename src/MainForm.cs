@@ -28,11 +28,7 @@ public sealed partial class MainForm : Form
     readonly TransportBar transport = new();
     readonly TimelineControl timeline = new();
     readonly SidePanel side = new();
-    // The backdrop takes its color from the still, but only once the still has settled.
-    readonly System.Windows.Forms.Timer ambientTimer = new() { Interval = 350 };
     readonly System.Windows.Forms.Timer anchorTimer = new() { Interval = 250 };
-    // The backdrop is rebuilt once a resize settles, not on every step of it.
-    readonly System.Windows.Forms.Timer backdropTimer = new() { Interval = 150 };
 
     SegmentList segmentList => side.List;
     SegmentEditor editor => side.Editor;
@@ -64,9 +60,6 @@ public sealed partial class MainForm : Form
     bool layingOut;
     bool previewArmed;
     bool disposed;
-    /// <summary>Between the start and the end of dragging the window's edge (or moving it).</summary>
-    bool sizing;
-    Size backdropSize;
     string? readoutTip;
     int loadGeneration;
     int previewGeneration;
@@ -104,13 +97,7 @@ public sealed partial class MainForm : Form
         BuildUi();
         previewTimer.Tick += (_, _) => OnPreviewTick();
         accurateTimer.Tick += (_, _) => OnAccurateTick();
-        ambientTimer.Tick += (_, _) => OnAmbientTick();
         anchorTimer.Tick += (_, _) => OnAnchorTick();
-        backdropTimer.Tick += (_, _) =>
-        {
-            backdropTimer.Stop();
-            if (!sizing) RebuildBackdrop();
-        };
         filmTimer.Tick += (_, _) =>
         {
             filmTimer.Stop();
@@ -129,7 +116,7 @@ public sealed partial class MainForm : Form
         previewHost.BackColor = Theme.WellBorder;
         previewHost.Padding = new Padding(1);
         preview.Dock = DockStyle.Fill;
-        preview.BackColor = Theme.Well;
+        preview.BackColor = Theme.VideoSurround;
         preview.SizeMode = PictureBoxSizeMode.Zoom;
         preview.TabStop = false;
         previewHost.Controls.Add(preview);
@@ -234,7 +221,7 @@ public sealed partial class MainForm : Form
         LayoutChrome();
     }
 
-    /// <summary>The window itself shows the backdrop in the gaps between its controls.</summary>
+    /// <summary>The window itself shows in the gaps between its controls.</summary>
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         Backdrop.Paint(e.Graphics, this);
@@ -253,36 +240,11 @@ public sealed partial class MainForm : Form
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        // The backdrop is stretched to the window, so every control's patch of it changes with the size.
-        backdropTimer.Stop();
-        backdropTimer.Start();
         topBar.SetMaximized(WindowState == FormWindowState.Maximized);
         LayoutChrome();
         Invalidate(true);
         QueueFilmstrip();
         QueueAnchor();
-    }
-
-    protected override void OnResizeBegin(EventArgs e)
-    {
-        sizing = true;
-        base.OnResizeBegin(e);
-    }
-
-    protected override void OnResizeEnd(EventArgs e)
-    {
-        sizing = false;
-        base.OnResizeEnd(e);
-        // A move ends here too, and leaves the size as it was.
-        if (ClientSize != backdropSize) RebuildBackdrop();
-    }
-
-    void RebuildBackdrop()
-    {
-        backdropTimer.Stop();
-        backdropSize = ClientSize;
-        Backdrop.Resize(ClientSize);
-        Invalidate(true);
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
@@ -333,12 +295,8 @@ public sealed partial class MainForm : Form
             previewTimer.Stop();
             accurateTimer.Stop();
             filmTimer.Stop();
-            ambientTimer.Stop();
             anchorTimer.Stop();
-            backdropTimer.Stop();
-            ambientTimer.Dispose();
             anchorTimer.Dispose();
-            backdropTimer.Dispose();
             preview.Image = null;
             player.Dispose();
             timeline.UseStrip(null, 0, 0);
@@ -957,27 +915,6 @@ public sealed partial class MainForm : Form
         if (IsDisposed || player.IsPlaying) return;
         preview.Image = bitmap;
         stills.Cache.SetShown(bitmap);
-        ambientTimer.Stop();
-        ambientTimer.Start();
-    }
-
-    /// <summary>
-    /// Tints the window from the still on screen. It waits for the still to settle and skips playback and drags,
-    /// because a new backdrop repaints every control.
-    /// </summary>
-    void OnAmbientTick()
-    {
-        ambientTimer.Stop();
-        if (IsDisposed || preview.Image is null) return;
-        if (player.IsPlaying || timeline.IsDragging)
-        {
-            ambientTimer.Start();
-            return;
-        }
-
-        Backdrop.SetFrame(preview.Image, ClientSize);
-        backdropSize = ClientSize;
-        Invalidate(true);
     }
 
     int PreviewWidth()
@@ -1584,16 +1521,14 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>
-    /// Follows a switch of theme or accent: the controls' own colors, the frame Windows draws, and the backdrop, which is
-    /// built on the theme's base. Cached brushes rebuild themselves.
+    /// Follows a switch of theme or tint: the controls' own colors and the frame Windows draws. Cached brushes rebuild
+    /// themselves.
     /// </summary>
     void OnThemeChanged()
     {
         if (IsDisposed) return;
         Theme.Recolor(this);
         if (IsHandleCreated) WindowChrome.Colors(this);
-        backdropSize = ClientSize;
-        Backdrop.Resize(ClientSize);
         Invalidate(true);
     }
 

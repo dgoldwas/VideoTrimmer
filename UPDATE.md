@@ -1,5 +1,9 @@
 # Updates
 
+## 2026-12-31 (2026.12.31.1)
+
+- **The look matches WB Tunes.** The window is neutral instead of taking a tint from the video, the area around the picture stays dark in both themes, and Preferences > Appearance now says Tint color and has a preview. Your saved theme and color are kept.
+
 ## 2026-12-29 (2026.12.29.2)
 
 - **VideoTrimmer no longer forgets where its windows were, or its theme and accent color, when another program briefly holds the file they are kept in**, as a backup or virus scanner can. It now tries again for a moment before giving up.
